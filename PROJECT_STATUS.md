@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-03
-**Current phase:** Phase 1 — Reference data and employee management
-**Phase state:** Complete, awaiting review gate for Phase 2
+**Current phase:** Phase 2 — Salary structures
+**Phase state:** Complete, awaiting review gate for Phase 3
 
 ---
 
@@ -42,7 +42,30 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `composer test` → **44 tests, 176 assertions, OK** |
 | HTTP smoke test | Met | Authenticated `GET` for list, detail, create, departments and designations returns 200 with expected headings |
 
-Phase gate reached. No Phase 2 feature code has been written.
+Phase gate reached. Phase 2 builds on this implementation.
+
+---
+
+## Phase 2 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** salary structure history preserved; component totals tested.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Salary components | Met | Create/edit components with unique codes, earning/deduction type, fixed/percentage calculation, taxable and recurring flags, display order, activation |
+| Effective-dated structures | Met | Draft create/edit, activation, effective-from/to dates, notes and component lines per employee |
+| Fixed and percentage items | Met | Per-line fixed amount or percentage of basic; taxable override; server-side validation and decimal-safe calculation |
+| Calculation preview | Met | Integer-paisa `SalaryCalculator` for stored totals and an equivalent live preview in the structure editor |
+| History preservation | Met | Activating a newer structure marks the previous one superseded and closes it the day before; active/superseded rows and their lines are immutable |
+| Effective-date overlap prevention | Met | Activation rejects backdated overlap and multiple overlapping actives; successive structures are closed cleanly rather than duplicated |
+| Permissions on every action | Met | `permission:salary.view` and `permission:salary.update` route filters; limited-role tests pass |
+| Audit logging | Met | `salary_component.*`, `salary_structure.created`, `updated`, `activated` and `superseded` events with before/after payloads |
+| Test suite | Met | `composer test` → **60 tests, 292 assertions, OK** |
+| HTTP smoke test | Met | Authenticated `GET` for salary overview, components, employee salary history and create form returns 200 with expected headings |
+
+Phase gate reached. No Phase 3 feature code has been written.
 
 ---
 
@@ -224,6 +247,78 @@ Result: **44 tests, 176 assertions — OK** (`composer test`).
 
 ---
 
+## Delivered in Phase 2
+
+### Models
+
+- `SalaryComponentModel` — earning/deduction and fixed/percentage constants,
+  ordered option lists, editor list that keeps inactive components already
+  attached to a draft, unique-code checks and usage checks.
+- `SalaryStructureModel` — effective-dated draft/active/superseded states,
+  employee joins for detail views, non-draft history and current active
+  structures for a set of employees.
+- `SalaryStructureItemModel` — component joins, grouped lines for many
+  structures, replacement of draft lines on edit.
+
+### Services
+
+- `App\Services\Salary\SalaryCalculator`
+  - decimal-safe money arithmetic in paisa (integer minor units)
+  - fixed amounts and percentage-of-basic lines
+  - taxable defaults with per-line taxable override
+  - gross, deductions, net and taxable totals; clearly formatted outputs
+- `App\Services\Salary\SalaryComponentService`
+  - normalises codes/names, validates type/calculation/order and unique codes
+  - blocks changing type or calculation method once a component is used
+  - blocks deactivation while a draft or active structure uses it
+  - writes component audit events
+- `App\Services\Salary\SalaryStructureService`
+  - draft create/edit against active employees, joining-date validation
+  - item validation against component calculation type and active state
+  - activation closes predecessor structures the day before the new
+    effective date and marks them superseded
+  - rejects backdated overlap, multiple overlapping actives and edits to
+    non-draft structures
+  - writes structure create/update/activate/supersede audit events
+
+### Controllers and routes
+
+- `Salary\SalaryComponentController` — list/create/edit/activate/deactivate.
+- `Salary\SalaryStructureController` — active-employee overview, employee
+  salary history, create/edit draft, detail and activation.
+- Routes use `permission:salary.view` for reads and `permission:salary.update`
+  for all mutations. No auto-routing dependency.
+
+### UI
+
+- Salary structure overview with search, department filter, current totals
+  and a direct "set up salary" action for employees without a structure.
+- Employee salary history page with current salary summary, component lines
+  and the complete effective-dated history.
+- Structure editor with effective period, basic salary, component selection,
+  fixed/percentage inputs, taxable override and a live client-side preview.
+- Structure detail page with status-specific guidance, totals, component
+  breakdown and activate/edit actions where permitted.
+- Salary component list and edit screens with usage counts, inactive badges
+  and safe deactivation controls.
+- Employee detail page Salary tab is now live for users with `salary.view`;
+  sidebar exposes Salary structures and Salary components and marks the
+  phase footer as Phase 2.
+
+### Tests
+
+`tests/unit/SalaryCalculatorTest.php` covers fixed/percentage arithmetic,
+rounding, taxable overrides and invalid money/rates.
+`tests/feature/SalaryStructureTest.php` covers guest redirects, limited-role
+access, component creation and uniqueness, structure creation and item
+persistence, joining-date and percentage validation, activation, history
+preservation, backdated-overlap rejection, immutable active structures,
+deactivation guards and audit rows.
+
+Result: **60 tests, 292 assertions — OK** (`composer test`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -242,13 +337,18 @@ Result: **44 tests, 176 assertions — OK** (`composer test`).
    assets. Record versions when upgrading.
 6. **Existing demo data was preserved.** The local `payroll_mvp` database
    contains four employee rows, four departments and five designations that
-   predate the source code. They are now editable through the Phase 1 screens;
-   the seeders intentionally do not create or overwrite them.
-7. **No PDF/export library yet** — intentionally deferred to Phase 7.
+   predate the source code, plus six salary components and four active salary
+   structures. They are now editable/viewable through the Phase 1 and Phase 2
+   screens; the seeders intentionally do not create or overwrite them.
+7. **Salary calculations are previews only.** The `SalaryCalculator` and the
+   editor preview are the single source of truth for Phase 2 totals, but no
+   payroll run exists yet. Payroll snapshots, proration, attendance
+   deductions and tax rules arrive in later phases.
+8. **No PDF/export library yet** — intentionally deferred to Phase 7.
 
 ---
 
-## How to verify this phase manually
+## How to verify completed phases manually
 
 ```bash
 # 1. Schema and data
@@ -283,15 +383,39 @@ Phase 1 screens:
 - departments/designations create, edit, activate and deactivate; deactivation
   is refused while active employees are assigned.
 
+Then confirm the Phase 2 screens:
+
+- `/salary-components` creates earning/deduction components and rejects a
+  duplicate code; deactivating a component used by a draft or active structure
+  is refused;
+- `/salary-structures` lists active employees with current basic, gross,
+  deductions and net totals; search and department filters work;
+- an employee salary history page shows the current structure and all prior
+  structures; the employee detail Salary tab opens the same history;
+- creating a draft with fixed and percentage components redirects to the
+  structure page, and the live editor preview matches the stored totals;
+- activating a draft makes it active; activating a later draft marks the
+  previous structure superseded and sets its effective-to date to the day
+  before the new effective date;
+- active and superseded structures have no edit action and reject update
+  requests;
+- validation rejects an effective date before joining, a percentage above
+  100, and activation of a backdated structure that would overlap the current
+  active period;
+- `payroll` / `Payroll@123456` can view salary pages but gets 403 for
+  create/edit/activate; a user with the employee role gets 403 on salary
+  routes;
+- audit rows exist for component and structure actions.
+
 ---
 
 ## Next phase
 
-**Phase 2 — Salary structures.** Entry criteria:
+**Phase 3 — Attendance tracking and CSV import.** Entry criteria:
 
-- Phase 1 reviewed and accepted.
-- Salary components and effective-dated employee salary structures.
-- Fixed and percentage items, taxable flag and calculation preview.
-- Effective-date overlap prevention and preserved history.
+- Phase 2 reviewed and accepted.
+- Daily/monthly attendance UI and bulk update.
+- CSV import preview, validation and commit; CSV export.
+- Missing attendance checks.
 
-No Phase 2 work starts until this gate is approved.
+No Phase 3 work starts until this gate is approved.

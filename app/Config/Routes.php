@@ -27,6 +27,24 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('employees/(:num)/update', 'Employees\EmployeeController::update/$1', ['filter' => 'permission:employee.update']);
     $routes->post('employees/(:num)/deactivate', 'Employees\EmployeeController::deactivate/$1', ['filter' => 'permission:employee.deactivate']);
 
+    // Salary components.
+    $routes->get('salary-components', 'Salary\SalaryComponentController::index', ['filter' => 'permission:salary.view']);
+    $routes->post('salary-components', 'Salary\SalaryComponentController::store', ['filter' => 'permission:salary.update']);
+    $routes->get('salary-components/(:num)/edit', 'Salary\SalaryComponentController::edit/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('salary-components/(:num)/update', 'Salary\SalaryComponentController::update/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('salary-components/(:num)/activate', 'Salary\SalaryComponentController::activate/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('salary-components/(:num)/deactivate', 'Salary\SalaryComponentController::deactivate/$1', ['filter' => 'permission:salary.update']);
+
+    // Effective-dated employee salary structures.
+    $routes->get('salary-structures', 'Salary\SalaryStructureController::overview', ['filter' => 'permission:salary.view']);
+    $routes->get('employees/(:num)/salary-structures', 'Salary\SalaryStructureController::index/$1', ['filter' => 'permission:salary.view']);
+    $routes->get('employees/(:num)/salary-structures/create', 'Salary\SalaryStructureController::create/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('employees/(:num)/salary-structures/create', 'Salary\SalaryStructureController::store/$1', ['filter' => 'permission:salary.update']);
+    $routes->get('salary-structures/(:num)', 'Salary\SalaryStructureController::show/$1', ['filter' => 'permission:salary.view']);
+    $routes->get('salary-structures/(:num)/edit', 'Salary\SalaryStructureController::edit/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('salary-structures/(:num)/update', 'Salary\SalaryStructureController::update/$1', ['filter' => 'permission:salary.update']);
+    $routes->post('salary-structures/(:num)/activate', 'Salary\SalaryStructureController::activate/$1', ['filter' => 'permission:salary.update']);
+
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
     $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);

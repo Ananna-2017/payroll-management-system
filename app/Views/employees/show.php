@@ -92,9 +92,15 @@ $canDeactivate = auth_can('employee.deactivate');
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <span class="nav-link disabled" aria-disabled="true" title="Salary structures arrive in Phase 2">
-            Salary <span class="soon-badge soon-badge-light">Phase 2</span>
-        </span>
+        <?php if (auth_can('salary.view')): ?>
+            <a class="nav-link" href="<?= site_url('employees/' . $employee['id'] . '/salary-structures') ?>">
+                Salary
+            </a>
+        <?php else: ?>
+            <span class="nav-link disabled" aria-disabled="true" title="You do not have salary access">
+                Salary
+            </span>
+        <?php endif; ?>
     </li>
     <li class="nav-item" role="presentation">
         <span class="nav-link disabled" aria-disabled="true" title="Attendance arrives in Phase 3">
