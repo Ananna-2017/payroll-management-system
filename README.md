@@ -1,0 +1,169 @@
+# Payroll MVP
+
+A payroll management application for a single company, built with
+**CodeIgniter 4.7**, **PHP 8.3+**, **MySQL/MariaDB**, **Bootstrap 5.3** and
+**jQuery**. Payroll is built vertically, one phase at a time, with
+server-side validation and authorization on every action.
+
+> **Current status: Phase 0 — Repository foundation complete.**
+> Authentication, session security, role-based access control, audit
+> logging, baseline migrations, seeders and the test suite are in place.
+> Payroll calculations, tax rules, payslips and reports are **not**
+> implemented yet. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+
+## Requirements
+
+| Component | Version |
+| --- | --- |
+| PHP | 8.3 or newer (`intl`, `mbstring`, `mysqli` extensions) |
+| Database | MySQL 8+ (tested on MariaDB 10.11 via XAMPP) |
+| Composer | 2.x |
+| Web server | `php spark serve` or Apache/Nginx pointing at `public/` |
+
+## Installation
+
+1. **Install dependencies**
+
+   ```bash
+   composer install
+   ```
+
+2. **Create the environment file**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edit `.env` and set:
+
+   - `app.baseURL` (default: `http://localhost:8080/`)
+   - `database.default.*` connection details
+   - `database.tests.*` — a **separate** database used only by tests
+   - `encryption.key` — generate one with:
+
+     ```bash
+     php -r "echo 'hex2bin:' . bin2hex(random_bytes(32));"
+     ```
+
+3. **Create the databases**
+
+   ```sql
+   CREATE DATABASE payroll_mvp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE DATABASE payroll_mvp_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+4. **Run migrations and seed baseline data**
+
+   ```bash
+   php spark migrate
+   php spark db:seed DatabaseSeeder
+   ```
+
+5. **Start the development server**
+
+   ```bash
+   php spark serve
+   ```
+
+   Open <http://localhost:8080/>.
+
+   **Apache/XAMPP alternative:** point a virtual host (or use
+   `http://localhost/partha/public/`) at the `public/` directory and set
+   `app.baseURL` to that URL. `app.indexPage` must stay empty so clean
+   URLs work.
+
+For production setup, hardening, backups and rollback, see
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+## Demo accounts
+
+Seeded in `development` and `testing` only. Passwords are hashed with
+`PASSWORD_DEFAULT` and are documented here for local development only.
+
+| Username | Email | Password | Role |
+| --- | --- | --- | --- |
+| `admin` | `admin@payroll.local` | `Admin@123456` | Super Admin |
+| `hr` | `hr@payroll.local` | `Hr@12345678` | HR Manager |
+| `payroll` | `payroll@payroll.local` | `Payroll@123456` | Payroll Officer |
+
+**Production:** the seeder skips all demo users and creates only the
+administrator, using `SEED_ADMIN_PASSWORD`. Set a strong value before the
+first production seed, then change it after signing in.
+
+## Tests
+
+The suite uses the `tests` database group and **drops and recreates its
+tables** with `DatabaseTestTrait::$refresh`. Never point
+`database.tests.*` at development or production data.
+
+```bash
+composer test          # fast run, no coverage (requires Xdebug/PCOV for coverage)
+composer test:coverage # full coverage reports in build/logs/
+```
+
+Covered in Phase 0:
+
+- login validation, throttling, generic error messages, audit logging
+- logout and session cleanup
+- deactivated users rejected at the filter
+- password change (current-password check, hashing, audit)
+- RBAC permission filter (HTML 403 and JSON 403 for AJAX)
+- super-admin bypass and role mapping
+- CSRF token rejection/acceptance at the framework layer
+- audit-log redaction of sensitive values
+
+## Security baseline
+
+- Session authentication with `regenerate(true)` on login.
+- Login throttling: 5 failed attempts per 60 seconds per login/IP pair.
+- Passwords hashed with `PASSWORD_DEFAULT`; rehashed automatically on login
+  when PHP's default algorithm changes.
+- Generic login failure message (never reveals whether an account exists).
+- CSRF protection enabled globally outside the `testing` environment.
+- `SecureHeaders` and `InvalidChars` filters applied globally.
+- Server-side RBAC via the `permission:<code>` route filter and
+  `AuthService::can()`; UI checks are cosmetic only.
+- Append-only audit log with automatic redaction of password/token fields.
+
+## Project structure
+
+```
+app/
+  Config/          Routes, filters, services, security, app settings
+  Controllers/     Thin controllers (Auth\LoginController, Dashboard, Profile)
+  Database/
+    Migrations/    Baseline schema (RBAC, employees, salary, attendance,
+                   leave, payroll, tax)
+    Seeds/         RBAC, users, company settings
+  Filters/         AuthFilter, GuestFilter, PermissionFilter
+  Helpers/         auth_helper.php, app_helper.php
+  Models/          UserModel, AuditLogModel, CompanySettingModel
+  Services/        Auth\AuthService, Audit\AuditLogService
+  Views/           Layouts, components, auth, dashboard, profile, errors
+public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
+tests/             Unit and feature tests
+```
+
+Business logic lives in services; controllers validate input and delegate.
+Prefer new migrations over editing applied ones.
+
+## Roadmap
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Foundation, auth, RBAC, layout, tests | Complete |
+| 1 | Employees and reference data | Next |
+| 2 | Salary structures | Not started |
+| 3 | Attendance and CSV import | Not started |
+| 4 | Leave workflow | Not started |
+| 5 | Payroll engine | Not started |
+| 6 | Configurable Bangladesh tax rules | Not started |
+| 7 | Payslips, PDF and reports | Not started |
+| 8 | Hardening and release | Not started |
+
+Navigation entries for unbuilt modules are shown as disabled
+`Soon` items, never as working links.
+
+## License
+
+Proprietary. All rights reserved.

@@ -1,0 +1,164 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('content') ?>
+<?php
+$user = $authUser ?? auth_user();
+$hour = (int) now_local()->format('H');
+$greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+?>
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">Overview</span>
+        <h2><?= esc($greeting) ?>, <?= esc($user['full_name'] ?? 'there') ?></h2>
+        <p class="text-muted mb-0">
+            You are signed in as
+            <?php foreach (($user['roles'] ?? []) as $role): ?>
+                <span class="badge text-bg-primary-subtle text-primary-emphasis"><?= esc(role_label($role)) ?></span>
+            <?php endforeach; ?>
+        </p>
+    </div>
+    <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
+        <i class="bi bi-check2-circle me-1"></i>Phase 0 foundation live
+    </span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon text-bg-primary-subtle"><i class="bi bi-people"></i></div>
+            <div>
+                <div class="stat-label">Active employees</div>
+                <div class="stat-value"><?= esc((string) $activeEmployees) ?></div>
+                <div class="stat-meta"><?= esc((string) $inactiveEmployees) ?> inactive / exited</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon text-bg-warning-subtle"><i class="bi bi-airplane"></i></div>
+            <div>
+                <div class="stat-label">Pending leave</div>
+                <div class="stat-value"><?= esc((string) $pendingLeave) ?></div>
+                <div class="stat-meta">Awaiting review</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon text-bg-info-subtle"><i class="bi bi-building"></i></div>
+            <div>
+                <div class="stat-label">Departments</div>
+                <div class="stat-value"><?= esc((string) $activeDepartments) ?></div>
+                <div class="stat-meta">Active reference data</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-icon text-bg-success-subtle"><i class="bi bi-calendar3"></i></div>
+            <div>
+                <div class="stat-label">Open payroll period</div>
+                <div class="stat-value stat-value-sm">
+                    <?= esc($currentPeriod['period_code'] ?? 'None') ?>
+                </div>
+                <div class="stat-meta">
+                    <?= $currentPeriod
+                        ? esc(app_date($currentPeriod['period_start']) . ' – ' . app_date($currentPeriod['period_end']))
+                        : 'Create one in Phase 5' ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <div class="card app-card h-100">
+            <div class="card-header">
+                <span><i class="bi bi-activity me-2"></i>Latest payroll run</span>
+            </div>
+            <div class="card-body">
+                <?php if ($latestRun === null): ?>
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p class="mb-1 fw-semibold">No payroll runs yet</p>
+                        <p class="text-muted small mb-0">Payroll processing arrives in Phase 5.</p>
+                    </div>
+                <?php else: ?>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <div class="h5 mb-1">
+                                <?= esc($latestRun['period_code']) ?>
+                                <span class="text-muted">· run #<?= esc((string) $latestRun['run_number']) ?></span>
+                            </div>
+                            <div class="text-muted small">
+                                <?= esc(ucfirst((string) $latestRun['run_type'])) ?> run
+                                <?= $latestRun['finalized_at'] ? '· finalized ' . esc(app_datetime($latestRun['finalized_at'])) : '' ?>
+                            </div>
+                        </div>
+                        <span class="badge status-<?= esc((string) $latestRun['status'], 'attr') ?>">
+                            <?= esc(ucfirst((string) $latestRun['status'])) ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <div class="card app-card h-100">
+            <div class="card-header">
+                <span><i class="bi bi-signpost-split me-2"></i>Delivery roadmap</span>
+            </div>
+            <div class="card-body p-0">
+                <ul class="roadmap-list">
+                    <li class="done">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 0</strong><span>Foundation, auth &amp; RBAC</span></div>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="current">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 1</strong><span>Employees &amp; reference data</span></div>
+                        <span class="badge text-bg-primary">Next</span>
+                    </li>
+                    <li>
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 2–4</strong><span>Salary, attendance, leave</span></div>
+                    </li>
+                    <li>
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 5–7</strong><span>Payroll, tax, payslips &amp; reports</span></div>
+                    </li>
+                    <li>
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 8</strong><span>Hardening &amp; release</span></div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card app-card mt-3">
+    <div class="card-header">
+        <span><i class="bi bi-info-circle me-2"></i>What works in this phase</span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 small">
+            <div class="col-md-4">
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Session authentication with throttling</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Server-side RBAC permission filter</div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Bootstrap 5.3 responsive layout</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Append-only audit log service</div>
+            </div>
+            <div class="col-md-4">
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Baseline migrations &amp; seeders</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Password change &amp; profile page</div>
+            </div>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>

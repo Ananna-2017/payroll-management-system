@@ -1,0 +1,105 @@
+<?php
+/**
+ * Permission-aware sidebar navigation.
+ *
+ * Modules that are not implemented yet are shown as clearly labelled,
+ * non-interactive "Soon" items — never as fake buttons.
+ *
+ * @var array<string, mixed>|null $authUser
+ */
+$user = $authUser ?? auth_user();
+
+$workspace = [
+    ['label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'path' => 'dashboard', 'permission' => 'dashboard.view', 'phase' => null],
+];
+
+$people = [
+    ['label' => 'Employees', 'icon' => 'bi-people', 'path' => 'employees', 'permission' => 'employee.view', 'phase' => 'Phase 1'],
+    ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'path' => 'attendance', 'permission' => 'attendance.view', 'phase' => 'Phase 3'],
+    ['label' => 'Leave', 'icon' => 'bi-airplane', 'path' => 'leave', 'permission' => 'leave.view', 'phase' => 'Phase 4'],
+];
+
+$payroll = [
+    ['label' => 'Salary', 'icon' => 'bi-cash-stack', 'path' => 'salary-components', 'permission' => 'salary.view', 'phase' => 'Phase 2'],
+    ['label' => 'Payroll', 'icon' => 'bi-calculator', 'path' => 'payroll', 'permission' => 'payroll.view', 'phase' => 'Phase 5'],
+    ['label' => 'Payslips', 'icon' => 'bi-file-earmark-text', 'path' => 'payslips', 'permission' => 'payslip.view', 'phase' => 'Phase 7'],
+    ['label' => 'Reports', 'icon' => 'bi-bar-chart', 'path' => 'reports', 'permission' => 'reports.view', 'phase' => 'Phase 7'],
+];
+
+$admin = [
+    ['label' => 'Users & Roles', 'icon' => 'bi-person-gear', 'path' => 'users', 'permission' => 'users.manage', 'phase' => 'Phase 1'],
+    ['label' => 'Tax Rules', 'icon' => 'bi-percent', 'path' => 'tax/rule-sets', 'permission' => 'tax.view', 'phase' => 'Phase 6'],
+    ['label' => 'Company Settings', 'icon' => 'bi-building', 'path' => 'company-settings', 'permission' => 'settings.manage', 'phase' => 'Phase 8'],
+    ['label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'path' => 'audit-logs', 'permission' => 'audit.view', 'phase' => 'Phase 8'],
+];
+
+$renderItems = static function (array $items): string {
+    $html = '';
+
+    foreach ($items as $item) {
+        if (! auth_can($item['permission'])) {
+            continue;
+        }
+
+        if ($item['phase'] !== null) {
+            $html .= '<span class="nav-link nav-link-soon">'
+                . '<i class="bi ' . esc($item['icon'], 'attr') . '"></i>'
+                . '<span>' . esc($item['label']) . '</span>'
+                . '<span class="soon-badge">' . esc($item['phase']) . '</span>'
+                . '</span>';
+
+            continue;
+        }
+
+        $active = nav_active($item['path']);
+
+        $html .= '<a class="nav-link ' . $active . '" href="' . site_url($item['path']) . '">'
+            . '<i class="bi ' . esc($item['icon'], 'attr') . '"></i>'
+            . '<span>' . esc($item['label']) . '</span>'
+            . '</a>';
+    }
+
+    return $html;
+};
+?>
+<aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-labelledby="sidebar-brand">
+    <div class="sidebar-brand" id="sidebar-brand">
+        <span class="brand-mark"><i class="bi bi-wallet2"></i></span>
+        <span class="brand-text">
+            <span class="brand-name">Payroll</span>
+            <span class="brand-sub">Management</span>
+        </span>
+        <button type="button" class="btn-close btn-close-white ms-auto d-lg-none"
+                data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close"></button>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section">Workspace</div>
+        <?= $renderItems($workspace) ?>
+
+        <?php if ($peopleHtml = $renderItems($people)): ?>
+            <div class="nav-section">People</div>
+            <?= $peopleHtml ?>
+        <?php endif; ?>
+
+        <?php if ($payrollHtml = $renderItems($payroll)): ?>
+            <div class="nav-section">Payroll</div>
+            <?= $payrollHtml ?>
+        <?php endif; ?>
+
+        <?php if ($adminHtml = $renderItems($admin)): ?>
+            <div class="nav-section">Administration</div>
+            <?= $adminHtml ?>
+        <?php endif; ?>
+
+        <div class="nav-section">Account</div>
+        <a class="nav-link <?= nav_active('profile') ?>" href="<?= site_url('profile') ?>">
+            <i class="bi bi-person-circle"></i><span>My Profile</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-foot">
+        <span class="badge rounded-pill text-bg-light">Phase 0</span>
+        <span>Repository foundation</span>
+    </div>
+</aside>

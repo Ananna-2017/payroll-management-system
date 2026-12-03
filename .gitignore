@@ -1,0 +1,27 @@
+# CodeIgniter 4 / Payroll MVP
+/vendor/
+/node_modules/
+/.env
+/.env.*
+!/.env.example
+/build/
+/phpunit.xml
+/.phpunit.cache/
+/writable/cache/*
+/writable/logs/*
+/writable/session/*
+/writable/uploads/*
+/writable/debugbar/*
+/writable/*.sql
+!writable/cache/.gitkeep
+!writable/logs/.gitkeep
+!writable/session/.gitkeep
+!writable/uploads/.gitkeep
+!writable/debugbar/.gitkeep
+/public/uploads/
+/.idea/
+/.vscode/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
