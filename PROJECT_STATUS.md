@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-12-03
-**Current phase:** Phase 2 — Salary structures
-**Phase state:** Complete, awaiting review gate for Phase 3
+**Last updated:** 2026-12-04
+**Current phase:** Phase 3 — Attendance tracking and CSV import
+**Phase state:** Complete, awaiting review gate for Phase 4
 
 ---
 
@@ -65,7 +65,33 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `composer test` → **60 tests, 292 assertions, OK** |
 | HTTP smoke test | Met | Authenticated `GET` for salary overview, components, employee salary history and create form returns 200 with expected headings |
 
-Phase gate reached. No Phase 3 feature code has been written.
+Phase gate reached. Phase 3 builds on this implementation.
+
+---
+
+## Phase 3 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** duplicate prevention, import tests, permission checks.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Daily attendance UI | Met | Date picker, employee search and department filter, per-employee status/minutes/remarks, bulk save with validation and "mark all present" helper |
+| Monthly attendance UI | Met | Month picker, per-day status badges, recorded/missing counts, "show only missing" filter and links into daily entry |
+| Bulk update | Met | One transaction saves the whole day; blank statuses are ignored and existing employee/date rows are updated |
+| Duplicate prevention | Met | Unique `(employee_id, attendance_date)` index plus find-then-update service logic; repeated saves keep one row per employee/date |
+| CSV import preview | Met | Header/row validation, unknown employee codes, duplicate employee/date rows in the file, invalid dates/status/minutes/remarks and create-vs-update actions are shown before commit |
+| CSV import commit | Met | All-or-nothing transaction; any row error blocks the commit; valid rows insert or update; preview is token-bound and removed after commit |
+| CSV export | Met | Month export with department/employee/search filters, BOM for Excel, and formula-injection neutralisation for dangerous leading characters |
+| Missing attendance checks | Met | Daily and monthly summaries count missing records for elapsed days only (past months, current month through today, future months zero) |
+| Permissions on every action | Met | `permission:attendance.view` for reads/export, `attendance.update` for save, `attendance.import` for preview/commit; payroll officer and employee role tests pass |
+| Audit logging | Met | `attendance.saved`, `attendance.imported` and `attendance.exported` events with actor and summary payloads |
+| Import tests | Met | Feature tests cover preview errors/duplicates, invalid headers, empty files, create/update commits and audit rows |
+| Test suite | Met | `composer test` → **75 tests, 394 assertions, OK** |
+| HTTP smoke test | Met | Authenticated daily, monthly, import, export, employee and dashboard requests return 200; export returns `text/csv` with an attachment filename |
+
+Phase gate reached. No Phase 4 feature code has been written.
 
 ---
 
@@ -319,6 +345,73 @@ Result: **60 tests, 292 assertions — OK** (`composer test`).
 
 ---
 
+## Delivered in Phase 3
+
+### Models
+
+- `AttendanceRecordModel` — status constants, labels/badges, options list,
+  date and range lookups, and find-by-employee/date used for upserts.
+
+### Services
+
+- `App\Services\Attendance\AttendanceService`
+  - normalises `YYYY-MM-DD` dates and `YYYY-MM` months
+  - daily view with per-employee records, missing flags and status summary
+  - monthly grid with per-day records, recorded/missing counts and
+    elapsed-day-aware missing checks
+  - bulk day save in a transaction: validates statuses/minutes/remarks,
+    skips blank statuses, updates existing rows and inserts only new ones
+  - writes `attendance.saved` audit events and exposes today's summary for
+    the dashboard
+- `App\Services\Attendance\AttendanceCsvService`
+  - parses uploads in memory with BOM/`sep=` handling, header aliasing,
+    required-column checks, row limits and duplicate-header rejection
+  - validates employee codes, dates, statuses, minutes and remark length;
+    flags duplicate employee/date rows within one file
+  - marks existing employee/date rows as updates in the preview
+  - commits all-or-nothing in a transaction and audits `attendance.imported`
+  - exports a month with filters, UTF-8 BOM and spreadsheet-formula
+    neutralisation, and audits `attendance.exported`
+
+### Controllers and routes
+
+- `Attendance\AttendanceController` — daily/monthly index, bulk save, import
+  upload, preview, commit and export.
+- Routes use `permission:attendance.view` for reads/export,
+  `permission:attendance.update` for save and `permission:attendance.import`
+  for preview/commit. No auto-routing dependency.
+
+### UI
+
+- Attendance page with Daily entry and Monthly grid tabs, shared search and
+  department filters, and an employee-specific view.
+- Daily entry table with status, minutes late and remarks per employee,
+  missing-row highlighting, a "mark all present" helper and view-only mode
+  for users without `attendance.update`.
+- Monthly grid with sticky employee/department columns, per-day status
+  badges, weekend shading, recorded/missing totals, "show only missing"
+  filter and click-through to daily entry.
+- CSV import page with upload form, format guidance, row-level preview,
+  create/update/error actions and a token-bound commit button.
+- Dashboard attendance-today summary, Phase 3 roadmap status and sidebar
+  links for attendance and attendance import.
+- Employee detail Attendance tab now links to that employee's monthly
+  attendance for users with `attendance.view`.
+
+### Tests
+
+`tests/feature/AttendanceTest.php` covers guest redirects, employee-role
+denial, payroll-officer view-only access, save/upsert duplicate prevention,
+blank-status handling, invalid status/minutes, monthly missing checks,
+employee-tab linking and audit rows.
+`tests/feature/AttendanceCsvTest.php` covers preview duplicate/unknown/status
+errors, blocked commits, create-then-update imports, export formula
+neutralisation, missing headers, empty files and invalid minutes/remarks.
+
+Result: **75 tests, 394 assertions — OK** (`composer test`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -345,6 +438,15 @@ Result: **60 tests, 292 assertions — OK** (`composer test`).
    payroll run exists yet. Payroll snapshots, proration, attendance
    deductions and tax rules arrive in later phases.
 8. **No PDF/export library yet** — intentionally deferred to Phase 7.
+9. **Attendance is not yet consumed by payroll.** Phase 3 records statuses and
+   late minutes, but no leave or payroll calculation reads them yet; that
+   integration belongs to Phases 4 and 5.
+10. **Missing-day checks assume every elapsed calendar day needs a record.**
+    Weekends and public holidays are not auto-exempt; HR records `weekly_off`
+    or `holiday` explicitly. The monthly grid footer states this.
+11. **CSV previews live in the session.** A preview is token-bound and replaced
+    on the next upload, but very large files are capped at 2,000 rows / 2 MB to
+    keep session payloads bounded.
 
 ---
 
@@ -407,15 +509,39 @@ Then confirm the Phase 2 screens:
   routes;
 - audit rows exist for component and structure actions.
 
+Then confirm the Phase 3 screens:
+
+- `/attendance` opens daily entry for today; changing a status, minutes late
+  or remarks and saving redirects back with a success message and writes an
+  `attendance.saved` audit row;
+- saving the same employee/date again updates the existing row; the database
+  still has exactly one row for that employee/date;
+- a blank status is ignored rather than deleting an existing record;
+- an invalid status or minutes value outside 0–1440 is rejected with inline
+  errors and nothing is saved;
+- `/attendance?view=month` shows per-day badges, recorded/missing counts and a
+  "show only missing" filter; missing counts cover elapsed days only;
+- clicking a day badge opens daily entry for that date; the employee detail
+  Attendance tab opens that employee's monthly view;
+- `/attendance/import` previews a CSV, highlights duplicate employee/date
+  rows, unknown employee codes and invalid status/date/minutes values, and
+  blocks commit while any row has an error;
+- committing a valid file inserts new rows and updates existing ones in one
+  transaction, then clears the preview and writes `attendance.imported`;
+- `GET /attendance/export?month=YYYY-MM` downloads `text/csv` with a UTF-8 BOM;
+  cells beginning with `=`, `+`, `-` or `@` are prefixed with an apostrophe;
+- `payroll` / `Payroll@123456` can view and export attendance but gets 403 for
+  save/import; a user with the employee role gets 403 on attendance routes.
+
 ---
 
 ## Next phase
 
-**Phase 3 — Attendance tracking and CSV import.** Entry criteria:
+**Phase 4 — Leave workflow.** Entry criteria:
 
-- Phase 2 reviewed and accepted.
-- Daily/monthly attendance UI and bulk update.
-- CSV import preview, validation and commit; CSV export.
-- Missing attendance checks.
+- Phase 3 reviewed and accepted.
+- Leave types, records and approval/rejection workflow.
+- Optional leave balances.
+- Integration with attendance and unpaid leave calculations.
 
-No Phase 3 work starts until this gate is approved.
+No Phase 4 work starts until this gate is approved.

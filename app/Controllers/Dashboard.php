@@ -25,6 +25,12 @@ class Dashboard extends BaseController
             ->where('status', 'pending')
             ->countAllResults();
 
+        $attendance = null;
+
+        if (auth_can('attendance.view')) {
+            $attendance = (new \App\Services\Attendance\AttendanceService())->todaySummary();
+        }
+
         $activeDepartments = $db->table('departments')
             ->where('is_active', 1)
             ->countAllResults();
@@ -49,6 +55,7 @@ class Dashboard extends BaseController
             'activeEmployees'   => $activeEmployees,
             'inactiveEmployees' => $inactiveEmployees,
             'pendingLeave'      => $pendingLeave,
+            'attendance'        => $attendance,
             'activeDepartments' => $activeDepartments,
             'currentPeriod'     => $currentPeriod,
             'latestRun'         => $latestRun,

@@ -45,6 +45,14 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('salary-structures/(:num)/update', 'Salary\SalaryStructureController::update/$1', ['filter' => 'permission:salary.update']);
     $routes->post('salary-structures/(:num)/activate', 'Salary\SalaryStructureController::activate/$1', ['filter' => 'permission:salary.update']);
 
+    // Attendance: daily/monthly grid, CSV import and export.
+    $routes->get('attendance', 'Attendance\AttendanceController::index', ['filter' => 'permission:attendance.view']);
+    $routes->post('attendance/save', 'Attendance\AttendanceController::save', ['filter' => 'permission:attendance.update']);
+    $routes->get('attendance/import', 'Attendance\AttendanceController::import', ['filter' => 'permission:attendance.import']);
+    $routes->post('attendance/import/preview', 'Attendance\AttendanceController::previewImport', ['filter' => 'permission:attendance.import']);
+    $routes->post('attendance/import/commit', 'Attendance\AttendanceController::commitImport', ['filter' => 'permission:attendance.import']);
+    $routes->get('attendance/export', 'Attendance\AttendanceController::export', ['filter' => 'permission:attendance.view']);
+
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
     $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);

@@ -103,9 +103,15 @@ $canDeactivate = auth_can('employee.deactivate');
         <?php endif; ?>
     </li>
     <li class="nav-item" role="presentation">
-        <span class="nav-link disabled" aria-disabled="true" title="Attendance arrives in Phase 3">
-            Attendance <span class="soon-badge soon-badge-light">Phase 3</span>
-        </span>
+        <?php if (auth_can('attendance.view')): ?>
+            <a class="nav-link" href="<?= site_url('attendance?view=month&employee_id=' . $employee['id']) ?>">
+                Attendance
+            </a>
+        <?php else: ?>
+            <span class="nav-link disabled" aria-disabled="true" title="You do not have attendance access">
+                Attendance
+            </span>
+        <?php endif; ?>
     </li>
     <li class="nav-item" role="presentation">
         <span class="nav-link disabled" aria-disabled="true" title="Leave arrives in Phase 4">

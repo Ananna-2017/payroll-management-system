@@ -643,6 +643,111 @@ a {
 }
 
 /* ------------------------------------------------------------------ */
+/* Attendance                                                          */
+/* ------------------------------------------------------------------ */
+
+.attendance-month-wrap {
+    max-height: 72vh;
+}
+
+.attendance-month-table {
+    min-width: 1180px;
+    font-size: .76rem;
+}
+
+.attendance-month-table th,
+.attendance-month-table td {
+    padding: .3rem .25rem;
+    white-space: nowrap;
+}
+
+.attendance-month-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #f8fafc;
+}
+
+.attendance-month-table .attendance-sticky-col,
+.attendance-month-table .attendance-sticky-col-2 {
+    position: sticky;
+    z-index: 2;
+    background: #fff;
+}
+
+.attendance-month-table .attendance-sticky-col {
+    left: 0;
+    width: 200px;
+    min-width: 200px;
+    max-width: 200px;
+}
+
+.attendance-month-table .attendance-sticky-col-2 {
+    left: 200px;
+    width: 130px;
+    min-width: 130px;
+    max-width: 130px;
+}
+
+.attendance-month-table thead .attendance-sticky-col,
+.attendance-month-table thead .attendance-sticky-col-2 {
+    z-index: 4;
+}
+
+.attendance-day-head {
+    width: 30px;
+    min-width: 30px;
+}
+
+.attendance-day-cell {
+    padding: .2rem !important;
+}
+
+.attendance-day-link {
+    display: block;
+    text-decoration: none;
+    line-height: 1;
+}
+
+.attendance-day-badge {
+    min-width: 1.7rem;
+    padding: .22rem .28rem;
+    font-size: .6rem;
+}
+
+.attendance-missing-dot {
+    color: #d97706;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.attendance-weekend {
+    background: #f8fafc;
+}
+
+.attendance-row-missing .attendance-sticky-col,
+.attendance-row-missing .attendance-sticky-col-2 {
+    background: #fffbeb;
+}
+
+.attendance-import-table-wrap {
+    max-height: 65vh;
+}
+
+.attendance-import-table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f8fafc;
+}
+
+.attendance-day-table select,
+.attendance-day-table input {
+    min-width: 100%;
+}
+
+/* ------------------------------------------------------------------ */
 /* Authentication screen                                               */
 /* ------------------------------------------------------------------ */
 

@@ -17,7 +17,8 @@ $people = [
     ['label' => 'Employees', 'icon' => 'bi-people', 'path' => 'employees', 'permission' => 'employee.view', 'phase' => null],
     ['label' => 'Departments', 'icon' => 'bi-diagram-3', 'path' => 'departments', 'permission' => 'reference.manage', 'phase' => null],
     ['label' => 'Designations', 'icon' => 'bi-person-badge', 'path' => 'designations', 'permission' => 'reference.manage', 'phase' => null],
-    ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'path' => 'attendance', 'permission' => 'attendance.view', 'phase' => 'Phase 3'],
+    ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'path' => 'attendance', 'permission' => 'attendance.view', 'phase' => null],
+    ['label' => 'Attendance import', 'icon' => 'bi-file-earmark-arrow-up', 'path' => 'attendance/import', 'permission' => 'attendance.import', 'phase' => null],
     ['label' => 'Leave', 'icon' => 'bi-airplane', 'path' => 'leave', 'permission' => 'leave.view', 'phase' => 'Phase 4'],
 ];
 
@@ -102,7 +103,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 2</span>
-        <span>Salary structures &amp; components</span>
+        <span class="badge rounded-pill text-bg-light">Phase 3</span>
+        <span>Attendance &amp; CSV import</span>
     </div>
 </aside>

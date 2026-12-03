@@ -18,7 +18,7 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
         </p>
     </div>
     <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
-        <i class="bi bi-check2-circle me-1"></i>Phase 0 foundation live
+        <i class="bi bi-check2-circle me-1"></i>Phase 3 attendance live
     </span>
 </div>
 
@@ -35,11 +35,22 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
     </div>
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon text-bg-warning-subtle"><i class="bi bi-airplane"></i></div>
+            <div class="stat-icon text-bg-warning-subtle">
+                <i class="bi <?= $attendance !== null ? 'bi-calendar-check' : 'bi-airplane' ?>"></i>
+            </div>
             <div>
-                <div class="stat-label">Pending leave</div>
-                <div class="stat-value"><?= esc((string) $pendingLeave) ?></div>
-                <div class="stat-meta">Awaiting review</div>
+                <div class="stat-label"><?= $attendance !== null ? 'Attendance today' : 'Pending leave' ?></div>
+                <?php if ($attendance !== null): ?>
+                    <div class="stat-value"><?= esc((string) $attendance['recorded']) ?> / <?= esc((string) $attendance['employees']) ?></div>
+                    <div class="stat-meta">
+                        <?= esc((string) $attendance['missing']) ?> missing,
+                        <?= esc((string) $attendance['late']) ?> late,
+                        <?= esc((string) $attendance['absent']) ?> absent
+                    </div>
+                <?php else: ?>
+                    <div class="stat-value"><?= esc((string) $pendingLeave) ?></div>
+                    <div class="stat-meta">Awaiting review</div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -117,18 +128,24 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 0</strong><span>Foundation, auth &amp; RBAC</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 1</strong><span>Employees &amp; reference data</span></div>
-                        <span class="badge text-bg-primary">Next</span>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="done">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 2</strong><span>Salary structures &amp; components</span></div>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="current">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 3</strong><span>Attendance &amp; CSV import</span></div>
+                        <span class="badge text-bg-primary">Current</span>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
-                        <div><strong>Phase 2–4</strong><span>Salary, attendance, leave</span></div>
-                    </li>
-                    <li>
-                        <span class="roadmap-dot"></span>
-                        <div><strong>Phase 5–7</strong><span>Payroll, tax, payslips &amp; reports</span></div>
+                        <div><strong>Phase 4–7</strong><span>Leave, payroll, tax, payslips &amp; reports</span></div>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
@@ -147,16 +164,16 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
     <div class="card-body">
         <div class="row g-3 small">
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Session authentication with throttling</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Server-side RBAC permission filter</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Daily attendance entry with bulk save</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Monthly grid with missing-day checks</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Bootstrap 5.3 responsive layout</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Append-only audit log service</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> CSV preview, row errors and transactional commit</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Formula-safe CSV export</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Baseline migrations &amp; seeders</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Password change &amp; profile page</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Permission-gated view, update and import</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Attendance audit events</div>
             </div>
         </div>
     </div>

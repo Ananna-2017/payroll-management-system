@@ -125,6 +125,38 @@ if (! function_exists('employment_status_class')) {
     }
 }
 
+if (! function_exists('attendance_status_label')) {
+    function attendance_status_label(string $status): string
+    {
+        return \App\Models\AttendanceRecordModel::label($status);
+    }
+}
+
+if (! function_exists('attendance_status_code')) {
+    function attendance_status_code(string $status): string
+    {
+        return \App\Models\AttendanceRecordModel::shortCode($status);
+    }
+}
+
+if (! function_exists('attendance_status_class')) {
+    function attendance_status_class(string $status): string
+    {
+        return \App\Models\AttendanceRecordModel::badgeClass($status);
+    }
+}
+
+if (! function_exists('attendance_source_label')) {
+    function attendance_source_label(?string $source): string
+    {
+        return match ($source) {
+            \App\Models\AttendanceRecordModel::SOURCE_CSV_IMPORT => 'CSV import',
+            \App\Models\AttendanceRecordModel::SOURCE_MANUAL     => 'Manual',
+            default                                              => '—',
+        };
+    }
+}
+
 if (! function_exists('nav_active')) {
     /**
      * Returns "active" when the current URL starts with the given path.

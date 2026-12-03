@@ -127,6 +127,47 @@ class EmployeeModel extends Model
         return $builder->countAllResults() > 0;
     }
 
+    /**
+     * Active employees for the attendance grid.
+     *
+     * When an explicit employee is selected, that employee is returned even
+     * if inactive so their attendance history remains reviewable.
+     *
+     * @param array{q: string, department_id: int|null, employee_id: int|null} $filters
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function activeForAttendance(array $filters): array
+    {
+        $this->select('employees.id, employees.employee_code, employees.first_name, employees.last_name, employees.email, employees.employment_status, d.department_name, g.designation_name')
+            ->join('departments d', 'd.id = employees.department_id', 'left')
+            ->join('designations g', 'g.id = employees.designation_id', 'left');
+
+        if ($filters['employee_id'] !== null) {
+            $this->where('employees.id', $filters['employee_id']);
+        } else {
+            $this->where('employees.employment_status', self::STATUS_ACTIVE);
+        }
+
+        if ($filters['q'] !== '') {
+            $this->groupStart()
+                ->like('employees.employee_code', $filters['q'])
+                ->orLike('employees.first_name', $filters['q'])
+                ->orLike('employees.last_name', $filters['q'])
+                ->orLike('employees.email', $filters['q'])
+                ->groupEnd();
+        }
+
+        if ($filters['department_id'] !== null) {
+            $this->where('employees.department_id', $filters['department_id']);
+        }
+
+        return $this->orderBy('d.department_name', 'ASC')
+            ->orderBy('employees.first_name', 'ASC')
+            ->orderBy('employees.last_name', 'ASC')
+            ->findAll();
+    }
+
     public function activeCount(): int
     {
         return $this->where('employment_status', self::STATUS_ACTIVE)->countAllResults();

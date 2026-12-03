@@ -5,11 +5,12 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 2 — Salary structures complete.**
+> **Current status: Phase 3 - Attendance tracking and CSV import complete.**
 > Authentication, roles, audit logging, departments, designations, employee
-> management, salary components and effective-dated salary structures are
-> implemented. Attendance, leave, payroll calculations, tax rules, payslips
-> and reports are **not** implemented yet.
+> management, salary components, effective-dated salary structures, daily and
+> monthly attendance, and attendance CSV import/export are implemented.
+> Leave, payroll calculations, tax rules, payslips and reports are **not**
+> implemented yet.
 > See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Requirements
@@ -133,6 +134,17 @@ Covered in Phase 2:
 - backdated-overlap rejection and immutable active/superseded structures
 - salary view/update permission checks for limited roles
 
+Covered in Phase 3:
+
+- daily bulk save, blank-status handling and duplicate-free employee/date upserts
+- attendance status, minutes and remark validation
+- monthly grid missing-day checks for elapsed days only
+- CSV preview errors: duplicate employee/date rows, unknown employees, bad
+  dates/statuses/minutes/remarks, missing headers and empty files
+- all-or-nothing CSV commit with insert/update counts and audit rows
+- CSV export formula-injection neutralisation and audit rows
+- attendance view/update/import permission checks for limited roles
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -152,7 +164,7 @@ Covered in Phase 2:
 app/
   Config/          Routes, filters, services, security, app settings, pager
   Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees,
-                   Reference, Salary)
+                   Reference, Salary, Attendance)
   Database/
     Migrations/    Baseline schema (RBAC, employees, salary, attendance,
                    leave, payroll, tax)
@@ -162,13 +174,14 @@ app/
   Models/          UserModel, AuditLogModel, CompanySettingModel,
                    EmployeeModel, DepartmentModel, DesignationModel,
                    SalaryComponentModel, SalaryStructureModel,
-                   SalaryStructureItemModel
+                   SalaryStructureItemModel, AttendanceRecordModel
   Services/        Auth\AuthService, Audit\AuditLogService,
                    Employees\EmployeeService, Reference\ReferenceDataService,
                    Salary\SalaryCalculator, Salary\SalaryComponentService,
-                   Salary\SalaryStructureService
+                   Salary\SalaryStructureService,
+                   Attendance\AttendanceService, Attendance\AttendanceCsvService
   Views/           Layouts, components, auth, dashboard, profile, employees,
-                   reference, salary, pager, errors
+                   reference, salary, attendance, pager, errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -183,8 +196,8 @@ Prefer new migrations over editing applied ones.
 | 0 | Foundation, auth, RBAC, layout, tests | Complete |
 | 1 | Employees and reference data | Complete |
 | 2 | Salary components and structures | Complete |
-| 3 | Attendance and CSV import | Next |
-| 4 | Leave workflow | Not started |
+| 3 | Attendance and CSV import | Complete |
+| 4 | Leave workflow | Next |
 | 5 | Payroll engine | Not started |
 | 6 | Configurable Bangladesh tax rules | Not started |
 | 7 | Payslips, PDF and reports | Not started |
