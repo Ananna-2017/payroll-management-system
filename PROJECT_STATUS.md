@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-03
-**Current phase:** Phase 0 — Repository foundation
-**Phase state:** Complete, awaiting review gate for Phase 1
+**Current phase:** Phase 1 — Reference data and employee management
+**Phase state:** Complete, awaiting review gate for Phase 2
 
 ---
 
@@ -22,6 +22,27 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite runs | Met | `composer test` → **26 tests, 79 assertions, OK** |
 
 Phase gate reached. No Phase 1 feature code has been written.
+
+---
+
+## Phase 1 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** validation, unique employee code, permissions and audit tests pass.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Departments and designations | Met | Create/edit, activate/deactivate, employee counts; active rows cannot be deactivated while linked to active employees |
+| Employee CRUD | Met | List/search/filter/sort, detail page, create, edit, deactivate with exit date and reason |
+| Server-side validation | Met | Required fields, date validity, exit-after-joining, department/designation validity, duplicate code/email; feature tests cover failures |
+| Unique employee code | Met | Service guard plus unique DB index; duplicate submission test passes |
+| Permissions on every action | Met | `permission:employee.*` and `permission:reference.manage` route filters; payroll officer 403 test passes |
+| Audit logging | Met | `employee.created`, `employee.updated`, `employee.deactivated`, plus department/designation events; tests assert rows |
+| Test suite | Met | `composer test` → **44 tests, 176 assertions, OK** |
+| HTTP smoke test | Met | Authenticated `GET` for list, detail, create, departments and designations returns 200 with expected headings |
+
+Phase gate reached. No Phase 2 feature code has been written.
 
 ---
 
@@ -140,7 +161,66 @@ builds the identical schema from scratch. A pre-seed dump was taken to
 `tests/unit/AuthorizationServiceTest.php`, `tests/unit/AuditLogTest.php`,
 `tests/unit/CsrfProtectionTest.php`.
 
-Result: **26 tests, 79 assertions — OK** (`composer test`).
+Result at Phase 0 completion: **26 tests, 79 assertions — OK** (`composer test`).
+
+---
+
+## Delivered in Phase 1
+
+### Models
+
+- `EmployeeModel` — joins department/designation labels for list and detail,
+  filtered and sorted pagination, unique code/email lookups, active count.
+  Employees are never hard-deleted.
+- `DepartmentModel` / `DesignationModel` — active option lists, list with
+  active-employee counts, unique name/code lookups.
+
+### Services
+
+- `App\Services\Employees\EmployeeService`
+  - normalises input, validates required fields and dates, enforces
+    exit-after-joining, verifies reference rows are valid and active
+  - rejects duplicate employee codes and emails
+  - writes `employee.created`, `employee.updated`, `employee.deactivated`
+    audit events with before/after payloads and the deactivation reason
+- `App\Services\Reference\ReferenceDataService`
+  - department/designation create and update with unique name/code checks
+  - blocks deactivation while active employees are assigned
+  - writes `department.*` and `designation.*` audit events
+
+### Controllers and routes
+
+- `Employees\EmployeeController` — index, create, store, show, edit, update,
+  deactivate. Thin actions delegate to the service.
+- `Reference\DepartmentController` and `Reference\DesignationController` —
+  list/create/edit/activate/deactivate.
+- Routes use `permission:employee.view|create|update|deactivate` and
+  `permission:reference.manage`. No auto-routing dependency.
+
+### UI
+
+- Employee list with text search, department/status filters, sortable
+  columns, pagination and empty states.
+- Add/edit employee form with inline validation errors and CSRF; contact,
+  employment, status and exit-date fields.
+- Employee detail page with contact/employment cards, status badge and an
+  explicit deactivation panel that explains history preservation.
+- Departments and designations pages with create form, employee counts and
+  activate/deactivate controls. Deactivation is disabled client-side when
+  employees are assigned and rejected server-side.
+- Bootstrap 5 pagination view; sidebar links for Employees, Departments and
+  Designations; phase footer and `Soon` labels updated.
+- Removed non-functional `data-*` assumptions by adding a `data-confirm`
+  browser confirmation handler and loading states to forms.
+
+### Tests
+
+`tests/feature/EmployeeManagementTest.php` and
+`tests/feature/ReferenceDataTest.php` cover guest redirects, permission
+denials, required-field validation, duplicate code/name rejection, create,
+update and deactivate flows, exit-date rules, search results and audit rows.
+
+Result: **44 tests, 176 assertions — OK** (`composer test`).
 
 ---
 
@@ -160,9 +240,10 @@ Result: **26 tests, 79 assertions — OK** (`composer test`).
 5. **Bootstrap Icons were added after the initial asset download**; they are
    present locally now, but no build step/version lock file tracks vendor
    assets. Record versions when upgrading.
-6. **Existing demo data was preserved.** Employee/payroll sample rows in the
-   local database predate the source code and do not yet have CRUD screens.
-   They are read-only evidence for the dashboard until later phases.
+6. **Existing demo data was preserved.** The local `payroll_mvp` database
+   contains four employee rows, four departments and five designations that
+   predate the source code. They are now editable through the Phase 1 screens;
+   the seeders intentionally do not create or overwrite them.
 7. **No PDF/export library yet** — intentionally deferred to Phase 7.
 
 ---
@@ -185,24 +266,32 @@ php spark serve
 # open http://localhost:8080/login and sign in as admin / Admin@123456
 ```
 
-Then confirm:
+Then confirm the Phase 0 baseline (login, throttling, profile, logout) and the
+Phase 1 screens:
 
-- wrong password shows a generic error;
-- 6 rapid failures trigger the throttle message;
-- dashboard counts render and the sidebar hides the modules your role
-  cannot access;
-- profile → change password updates the hash and writes an audit row;
-- logout returns to the login page and the dashboard becomes inaccessible.
+- `/employees` lists existing employees; search, department/status filters and
+  column sorting work; pagination only appears above 15 rows;
+- `/employees/create` rejects missing code/first name/joining date and
+  duplicate employee codes, showing inline errors;
+- creating an employee redirects to its detail page and writes an
+  `employee.created` audit row;
+- editing changes the record and writes `employee.updated`;
+- deactivating requires an exit date on/after the joining date, preserves the
+  row, and writes `employee.deactivated` with the reason;
+- payroll officer (`payroll` / `Payroll@123456`) can view employees but gets
+  the 403 page for create/edit and all department/designation routes;
+- departments/designations create, edit, activate and deactivate; deactivation
+  is refused while active employees are assigned.
 
 ---
 
 ## Next phase
 
-**Phase 1 — Reference data and employee management.** Entry criteria:
+**Phase 2 — Salary structures.** Entry criteria:
 
-- Phase 0 reviewed and accepted.
-- Departments/designations CRUD, employee list/search/detail/create/edit,
-  unique employee code, status transitions and audit logging.
-- Server-side validation and permission tests for every action.
+- Phase 1 reviewed and accepted.
+- Salary components and effective-dated employee salary structures.
+- Fixed and percentage items, taxable flag and calculation preview.
+- Effective-date overlap prevention and preserved history.
 
-No Phase 1 work starts until this gate is approved.
+No Phase 2 work starts until this gate is approved.

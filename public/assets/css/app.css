@@ -482,6 +482,96 @@ a {
     font-size: 2rem;
 }
 
+/* ------------------------------------------------------------------ */
+/* Employee & reference data                                           */
+/* ------------------------------------------------------------------ */
+
+.filter-card .card-body {
+    padding: 1rem 1.1rem;
+}
+
+.employee-cell {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+.employee-name {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.employee-name:hover {
+    color: var(--brand);
+}
+
+.avatar-sm {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    font-size: .75rem;
+}
+
+.employee-code {
+    display: inline-block;
+    padding: .18rem .45rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #334155;
+    font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+    font-size: .78rem;
+    letter-spacing: .02em;
+}
+
+.table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    color: inherit;
+    font-weight: 600;
+}
+
+.table-sort:hover {
+    color: var(--brand);
+}
+
+.app-tabs {
+    border-bottom-color: var(--border);
+}
+
+.app-tabs .nav-link {
+    border: 0;
+    color: var(--muted);
+    font-size: .86rem;
+    font-weight: 600;
+}
+
+.app-tabs .nav-link.active {
+    color: var(--brand);
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--brand);
+}
+
+.app-tabs .nav-link.disabled {
+    color: #94a3b8;
+    opacity: .85;
+}
+
+.soon-badge-light {
+    display: inline-block;
+    margin-left: .15rem;
+    padding: .12rem .38rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: .58rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
 .profile-head {
     display: flex;
     align-items: center;

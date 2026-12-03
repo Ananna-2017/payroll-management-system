@@ -17,4 +17,28 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('dashboard', 'Dashboard::index', ['filter' => 'permission:dashboard.view']);
     $routes->get('profile', 'Profile::index');
     $routes->post('profile/password', 'Profile::updatePassword');
+
+    // Employee master data.
+    $routes->get('employees', 'Employees\EmployeeController::index', ['filter' => 'permission:employee.view']);
+    $routes->get('employees/create', 'Employees\EmployeeController::create', ['filter' => 'permission:employee.create']);
+    $routes->post('employees', 'Employees\EmployeeController::store', ['filter' => 'permission:employee.create']);
+    $routes->get('employees/(:num)', 'Employees\EmployeeController::show/$1', ['filter' => 'permission:employee.view']);
+    $routes->get('employees/(:num)/edit', 'Employees\EmployeeController::edit/$1', ['filter' => 'permission:employee.update']);
+    $routes->post('employees/(:num)/update', 'Employees\EmployeeController::update/$1', ['filter' => 'permission:employee.update']);
+    $routes->post('employees/(:num)/deactivate', 'Employees\EmployeeController::deactivate/$1', ['filter' => 'permission:employee.deactivate']);
+
+    // Reference data.
+    $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
+    $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);
+    $routes->get('departments/(:num)/edit', 'Reference\DepartmentController::edit/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('departments/(:num)/update', 'Reference\DepartmentController::update/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('departments/(:num)/activate', 'Reference\DepartmentController::activate/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('departments/(:num)/deactivate', 'Reference\DepartmentController::deactivate/$1', ['filter' => 'permission:reference.manage']);
+
+    $routes->get('designations', 'Reference\DesignationController::index', ['filter' => 'permission:reference.manage']);
+    $routes->post('designations', 'Reference\DesignationController::store', ['filter' => 'permission:reference.manage']);
+    $routes->get('designations/(:num)/edit', 'Reference\DesignationController::edit/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('designations/(:num)/update', 'Reference\DesignationController::update/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('designations/(:num)/activate', 'Reference\DesignationController::activate/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('designations/(:num)/deactivate', 'Reference\DesignationController::deactivate/$1', ['filter' => 'permission:reference.manage']);
 });

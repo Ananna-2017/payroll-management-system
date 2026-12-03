@@ -5,11 +5,11 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 0 — Repository foundation complete.**
-> Authentication, session security, role-based access control, audit
-> logging, baseline migrations, seeders and the test suite are in place.
-> Payroll calculations, tax rules, payslips and reports are **not**
-> implemented yet. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+> **Current status: Phase 1 — Employee and reference data complete.**
+> Authentication, roles, audit logging, departments, designations and
+> employee management are implemented. Salary structures, payroll
+> calculations, tax rules, payslips and reports are **not** implemented yet.
+> See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Requirements
 
@@ -112,6 +112,16 @@ Covered in Phase 0:
 - CSRF token rejection/acceptance at the framework layer
 - audit-log redaction of sensitive values
 
+Covered in Phase 1:
+
+- employee list access and permission-gated create/edit/deactivate
+- required-field and date validation, exit-after-joining rule
+- unique employee code and email enforcement
+- employee create/update/deactivate persistence and audit rows
+- employee search results
+- department/designation create, duplicate rejection and status changes
+- reference-data deactivation blocked while employees are assigned
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -129,17 +139,20 @@ Covered in Phase 0:
 
 ```
 app/
-  Config/          Routes, filters, services, security, app settings
-  Controllers/     Thin controllers (Auth\LoginController, Dashboard, Profile)
+  Config/          Routes, filters, services, security, app settings, pager
+  Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees, Reference)
   Database/
     Migrations/    Baseline schema (RBAC, employees, salary, attendance,
                    leave, payroll, tax)
     Seeds/         RBAC, users, company settings
   Filters/         AuthFilter, GuestFilter, PermissionFilter
   Helpers/         auth_helper.php, app_helper.php
-  Models/          UserModel, AuditLogModel, CompanySettingModel
-  Services/        Auth\AuthService, Audit\AuditLogService
-  Views/           Layouts, components, auth, dashboard, profile, errors
+  Models/          UserModel, AuditLogModel, CompanySettingModel,
+                   EmployeeModel, DepartmentModel, DesignationModel
+  Services/        Auth\AuthService, Audit\AuditLogService,
+                   Employees\EmployeeService, Reference\ReferenceDataService
+  Views/           Layouts, components, auth, dashboard, profile, employees,
+                   reference, pager, errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -152,8 +165,8 @@ Prefer new migrations over editing applied ones.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Foundation, auth, RBAC, layout, tests | Complete |
-| 1 | Employees and reference data | Next |
-| 2 | Salary structures | Not started |
+| 1 | Employees and reference data | Complete |
+| 2 | Salary structures | Next |
 | 3 | Attendance and CSV import | Not started |
 | 4 | Leave workflow | Not started |
 | 5 | Payroll engine | Not started |

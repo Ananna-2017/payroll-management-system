@@ -14,7 +14,9 @@ $workspace = [
 ];
 
 $people = [
-    ['label' => 'Employees', 'icon' => 'bi-people', 'path' => 'employees', 'permission' => 'employee.view', 'phase' => 'Phase 1'],
+    ['label' => 'Employees', 'icon' => 'bi-people', 'path' => 'employees', 'permission' => 'employee.view', 'phase' => null],
+    ['label' => 'Departments', 'icon' => 'bi-diagram-3', 'path' => 'departments', 'permission' => 'reference.manage', 'phase' => null],
+    ['label' => 'Designations', 'icon' => 'bi-person-badge', 'path' => 'designations', 'permission' => 'reference.manage', 'phase' => null],
     ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'path' => 'attendance', 'permission' => 'attendance.view', 'phase' => 'Phase 3'],
     ['label' => 'Leave', 'icon' => 'bi-airplane', 'path' => 'leave', 'permission' => 'leave.view', 'phase' => 'Phase 4'],
 ];
@@ -27,7 +29,7 @@ $payroll = [
 ];
 
 $admin = [
-    ['label' => 'Users & Roles', 'icon' => 'bi-person-gear', 'path' => 'users', 'permission' => 'users.manage', 'phase' => 'Phase 1'],
+    ['label' => 'Users & Roles', 'icon' => 'bi-person-gear', 'path' => 'users', 'permission' => 'users.manage', 'phase' => 'Later'],
     ['label' => 'Tax Rules', 'icon' => 'bi-percent', 'path' => 'tax/rule-sets', 'permission' => 'tax.view', 'phase' => 'Phase 6'],
     ['label' => 'Company Settings', 'icon' => 'bi-building', 'path' => 'company-settings', 'permission' => 'settings.manage', 'phase' => 'Phase 8'],
     ['label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'path' => 'audit-logs', 'permission' => 'audit.view', 'phase' => 'Phase 8'],
@@ -99,7 +101,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 0</span>
-        <span>Repository foundation</span>
+        <span class="badge rounded-pill text-bg-light">Phase 1</span>
+        <span>Employees &amp; reference data</span>
     </div>
 </aside>

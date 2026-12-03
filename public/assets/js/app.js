@@ -33,6 +33,16 @@
         });
     });
 
+    // Confirm destructive actions before submitting.
+    $(document).on('submit', 'form[data-confirm]', function (event) {
+        var message = $(this).attr('data-confirm');
+
+        if (message && !window.confirm(message)) {
+            event.preventDefault();
+            return false;
+        }
+    });
+
     // Success alerts fade out; errors stay until dismissed.
     window.setTimeout(function () {
         $('.alert-success').fadeOut(250, function () {

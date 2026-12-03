@@ -103,6 +103,28 @@ if (! function_exists('role_label')) {
     }
 }
 
+if (! function_exists('employment_status_label')) {
+    function employment_status_label(string $status): string
+    {
+        return ucfirst(str_replace('_', ' ', $status));
+    }
+}
+
+if (! function_exists('employment_status_class')) {
+    /**
+     * Bootstrap badge class for an employment status.
+     */
+    function employment_status_class(string $status): string
+    {
+        return match ($status) {
+            'active'     => 'text-bg-success',
+            'resigned'   => 'text-bg-warning',
+            'terminated' => 'text-bg-danger',
+            default      => 'text-bg-secondary',
+        };
+    }
+}
+
 if (! function_exists('nav_active')) {
     /**
      * Returns "active" when the current URL starts with the given path.
