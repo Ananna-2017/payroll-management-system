@@ -748,6 +748,32 @@ a {
 }
 
 /* ------------------------------------------------------------------ */
+/* Leave                                                               */
+/* ------------------------------------------------------------------ */
+
+.leave-table {
+    min-width: 980px;
+}
+
+.leave-table .leave-reason {
+    max-width: 280px;
+    white-space: normal;
+}
+
+.leave-review-input {
+    width: 170px;
+}
+
+.leave-balance-table {
+    min-width: 860px;
+}
+
+.leave-balance-table th,
+.leave-balance-table td {
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ */
 /* Authentication screen                                               */
 /* ------------------------------------------------------------------ */
 

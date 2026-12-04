@@ -17,9 +17,17 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             <?php endforeach; ?>
         </p>
     </div>
-    <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
-        <i class="bi bi-check2-circle me-1"></i>Phase 3 attendance live
-    </span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <?php if (auth_can('leave.view')): ?>
+            <a class="btn btn-sm btn-outline-secondary" href="<?= site_url('leave?status=pending') ?>">
+                <i class="bi bi-airplane me-1"></i>Pending leave
+                <span class="badge text-bg-warning ms-1"><?= esc((string) $pendingLeave) ?></span>
+            </a>
+        <?php endif; ?>
+        <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
+            <i class="bi bi-check2-circle me-1"></i>Phase 4 leave live
+        </span>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -138,14 +146,19 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 2</strong><span>Salary structures &amp; components</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 3</strong><span>Attendance &amp; CSV import</span></div>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="current">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 4</strong><span>Leave workflow &amp; balances</span></div>
                         <span class="badge text-bg-primary">Current</span>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
-                        <div><strong>Phase 4–7</strong><span>Leave, payroll, tax, payslips &amp; reports</span></div>
+                        <div><strong>Phase 5–7</strong><span>Payroll, tax, payslips &amp; reports</span></div>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
@@ -164,16 +177,16 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
     <div class="card-body">
         <div class="row g-3 small">
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Daily attendance entry with bulk save</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Monthly grid with missing-day checks</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Leave requests with overlap validation</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Approve, reject and cancel workflow</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> CSV preview, row errors and transactional commit</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Formula-safe CSV export</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Approval writes leave days into attendance</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Holiday and weekly-off days are preserved</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Permission-gated view, update and import</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Attendance audit events</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Derived paid/unpaid leave balances</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Payroll-ready unpaid leave summary</div>
             </div>
         </div>
     </div>

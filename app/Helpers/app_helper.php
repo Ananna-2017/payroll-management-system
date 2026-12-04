@@ -152,8 +152,30 @@ if (! function_exists('attendance_source_label')) {
         return match ($source) {
             \App\Models\AttendanceRecordModel::SOURCE_CSV_IMPORT => 'CSV import',
             \App\Models\AttendanceRecordModel::SOURCE_MANUAL     => 'Manual',
+            \App\Models\AttendanceRecordModel::SOURCE_LEAVE      => 'Leave approval',
             default                                              => '—',
         };
+    }
+}
+
+if (! function_exists('leave_status_label')) {
+    function leave_status_label(string $status): string
+    {
+        return \App\Models\LeaveRecordModel::label($status);
+    }
+}
+
+if (! function_exists('leave_status_class')) {
+    function leave_status_class(string $status): string
+    {
+        return \App\Models\LeaveRecordModel::badgeClass($status);
+    }
+}
+
+if (! function_exists('leave_days')) {
+    function leave_days(float|int|string|null $days): string
+    {
+        return number_format((float) ($days ?? 0), 2);
     }
 }
 

@@ -19,7 +19,9 @@ $people = [
     ['label' => 'Designations', 'icon' => 'bi-person-badge', 'path' => 'designations', 'permission' => 'reference.manage', 'phase' => null],
     ['label' => 'Attendance', 'icon' => 'bi-calendar-check', 'path' => 'attendance', 'permission' => 'attendance.view', 'phase' => null],
     ['label' => 'Attendance import', 'icon' => 'bi-file-earmark-arrow-up', 'path' => 'attendance/import', 'permission' => 'attendance.import', 'phase' => null],
-    ['label' => 'Leave', 'icon' => 'bi-airplane', 'path' => 'leave', 'permission' => 'leave.view', 'phase' => 'Phase 4'],
+    ['label' => 'Leave', 'icon' => 'bi-airplane', 'path' => 'leave', 'permission' => 'leave.view', 'phase' => null],
+    ['label' => 'Leave balances', 'icon' => 'bi-wallet2', 'path' => 'leave/balances', 'permission' => 'leave.view', 'phase' => null],
+    ['label' => 'Leave types', 'icon' => 'bi-sliders', 'path' => 'leave-types', 'permission' => 'reference.manage', 'phase' => null],
 ];
 
 $payroll = [
@@ -103,7 +105,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 3</span>
-        <span>Attendance &amp; CSV import</span>
+        <span class="badge rounded-pill text-bg-light">Phase 4</span>
+        <span>Leave workflow</span>
     </div>
 </aside>

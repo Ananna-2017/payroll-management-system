@@ -48,8 +48,9 @@ class AttendanceRecordModel extends Model
         self::STATUS_LEAVE,
     ];
 
-    public const SOURCE_MANUAL     = 'manual';
-    public const SOURCE_CSV_IMPORT = 'csv_import';
+    public const SOURCE_MANUAL        = 'manual';
+    public const SOURCE_CSV_IMPORT    = 'csv_import';
+    public const SOURCE_LEAVE         = 'leave';
 
     protected $table            = 'attendance_records';
     protected $primaryKey       = 'id';

@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-04
-**Current phase:** Phase 3 — Attendance tracking and CSV import
-**Phase state:** Complete, awaiting review gate for Phase 4
+**Current phase:** Phase 4 — Leave workflow
+**Phase state:** Complete, awaiting review gate for Phase 5
 
 ---
 
@@ -91,7 +91,31 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `composer test` → **75 tests, 394 assertions, OK** |
 | HTTP smoke test | Met | Authenticated daily, monthly, import, export, employee and dashboard requests return 200; export returns `text/csv` with an attachment filename |
 
-Phase gate reached. No Phase 4 feature code has been written.
+Phase gate reached. Phase 4 builds on this implementation.
+
+---
+
+## Phase 4 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** approval workflow and no double-counting tests.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Leave types | Met | Seeded Casual, Sick, Annual and Leave Without Pay types; HR/super admin can create, edit, activate and deactivate types, with paid/unpaid locked once records use a type |
+| Leave requests | Met | Employee-scoped requests with active-employee and active-type checks, inclusive calendar-day counting, joining/exit date bounds, 366-day cap, 500-character reason limit and pending/approved overlap rejection |
+| Approval workflow | Met | Pending records move to approved or rejected only; review notes, reviewer and timestamp are recorded; approved and pending records can be cancelled, and cancellation removes only leave-sourced attendance rows |
+| Attendance integration | Met | Approval writes `leave` attendance rows for each day, updating non-protected rows and skipping existing holiday, weekly-off and already-leave days |
+| Optional leave balances | Met | Balances are derived per employee and type as annual entitlement minus approved leave starting in the selected year; pending/rejected/cancelled requests never reduce balances |
+| Unpaid leave summary | Met | `approvedSummaryForPeriod()` clips overlapping approved leave to a payroll-style period and separates paid from unpaid days for future payroll use |
+| No double-counting | Met | Tests prove approved leave replaces an existing absence row, preserves holiday/weekly-off rows, is summarised once per period and is not deducted again from attendance during cancellation |
+| Permissions on every action | Met | `permission:leave.view` for list/balances, `leave.create` for create/cancel, `leave.approve` for approve/reject and `reference.manage` for leave types; payroll officer and employee role tests pass |
+| Audit logging | Met | `leave.created`, `leave.approved`, `leave.rejected`, `leave.cancelled` and leave-type create/update/activate/deactivate events with actor and before/after payloads |
+| Test suite | Met | `composer test` — **93 tests, 555 assertions, OK** |
+| HTTP smoke test | Met | Authenticated dashboard, leave list, create, balances, leave types, employee detail and attendance requests return 200 with expected headings |
+
+Phase gate reached. No Phase 5 feature code has been written.
 
 ---
 
@@ -412,6 +436,74 @@ Result: **75 tests, 394 assertions — OK** (`composer test`).
 
 ---
 
+## Delivered in Phase 4
+
+### Models
+
+- `LeaveTypeModel` — active ordering, usage counts, active options and
+  duplicate-name checks.
+- `LeaveRecordModel` — status constants, labels/badges, filtered pagination,
+  employee history, pending/approved overlap lookups, approved-period queries
+  and derived yearly usage by employee and type.
+
+### Services
+
+- `App\Services\Leave\LeaveService`
+  - validates active employees/types, real dates, inclusive day counts,
+    joining/exit bounds, the 366-day cap, reason length and overlapping
+    pending/approved requests
+  - creates pending requests and audits `leave.created`
+  - approves or rejects pending requests with review notes/reviewer metadata
+    and before/after audit payloads
+  - approval writes `leave` attendance rows day by day, updates unprotected
+    rows and never overwrites holiday, weekly-off or existing leave rows
+  - cancellation removes only attendance rows linked to leave approval, so
+    manually recorded leave survives
+  - derives balances from entitlements and approved records; `leave_balances`
+    is intentionally not written
+  - exposes `approvedSummaryForPeriod()` which clips approved leave to a
+    period and separates paid and unpaid days for payroll
+  - manages leave types, protects paid/unpaid once used and blocks
+    deactivation while pending requests exist
+
+### Controllers and routes
+
+- `Leave\LeaveController` — filtered list with self-service scoping, create,
+  approve, reject, cancel and derived balances.
+- `Leave\LeaveTypeController` — list, create, edit, activate and deactivate.
+- Routes use `permission:leave.view` for list/balances, `leave.create` for
+  create/cancel, `leave.approve` for approve/reject and `reference.manage`
+  for leave types. No auto-routing dependency.
+
+### UI
+
+- Leave list with search, status/type/department/date filters, pagination,
+  paid/unpaid badges, reviewer notes, inline approve/reject forms and
+  permission-aware cancel actions.
+- New request form that selects an employee for HR users and forces the
+  linked employee for self-service accounts; unlinked accounts get an honest
+  message instead of a silent failure.
+- Derived balances grid by year with entitlement, used and remaining days,
+  negative-balance emphasis and department/search filters.
+- Leave type management with create/edit forms, usage counts, paid/unpaid
+  labels, activation state and guarded deactivation.
+- Dashboard pending-leave shortcut, Phase 4 roadmap status, live sidebar
+  links for leave, balances and leave types, and a live employee Leave tab.
+
+### Tests
+
+`tests/feature/LeaveTest.php` covers guest redirects, employee self-service
+scoping, unlinked accounts, payroll-officer view-only access, creation and
+audit rows, invalid dates, inactive employee/type rejection, overlap
+prevention, approval/rejection transitions, attendance projection without
+overwriting holiday/weekly-off rows, cancellation cleanup, derived balances,
+unpaid-period summaries, leave-type management guards and the employee Leave
+tab.
+
+Result: **93 tests, 555 assertions — OK** (`composer test`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -438,15 +530,23 @@ Result: **75 tests, 394 assertions — OK** (`composer test`).
    payroll run exists yet. Payroll snapshots, proration, attendance
    deductions and tax rules arrive in later phases.
 8. **No PDF/export library yet** — intentionally deferred to Phase 7.
-9. **Attendance is not yet consumed by payroll.** Phase 3 records statuses and
-   late minutes, but no leave or payroll calculation reads them yet; that
-   integration belongs to Phases 4 and 5.
+9. **Attendance and leave are not yet consumed by payroll.** Phase 4 exposes
+   approved paid/unpaid leave summaries, but no payroll run reads attendance
+   or leave yet; that integration belongs to Phase 5.
 10. **Missing-day checks assume every elapsed calendar day needs a record.**
     Weekends and public holidays are not auto-exempt; HR records `weekly_off`
     or `holiday` explicitly. The monthly grid footer states this.
 11. **CSV previews live in the session.** A preview is token-bound and replaced
     on the next upload, but very large files are capped at 2,000 rows / 2 MB to
     keep session payloads bounded.
+12. **Leave balances are derived, not stored.** `leave_balances` remains
+    unused by design; every balance view recomputes entitlement minus approved
+    requests. Usage is attributed to the calendar year in which a request
+    starts, so a request spanning 31 December counts fully against the start
+    year.
+13. **Leave requests are full-day only.** There is no half-day or hourly
+    leave, and approval does not change payroll data by itself; it only
+    projects leave into attendance and feeds the approved-summary query.
 
 ---
 
@@ -533,15 +633,43 @@ Then confirm the Phase 3 screens:
 - `payroll` / `Payroll@123456` can view and export attendance but gets 403 for
   save/import; a user with the employee role gets 403 on attendance routes.
 
+Then confirm the Phase 4 screens:
+
+- `/leave` lists records; filters combine search, status, leave type,
+  department and date range; pagination appears above 20 rows;
+- `/leave/create` rejects invalid or reversed dates, inactive employees/types
+  and requests overlapping pending or approved leave; a valid request starts
+  pending and writes `leave.created`;
+- `/leave?status=pending` lets HR approve or reject with optional notes; the
+  reviewer and timestamp are stored and `leave.approved` or `leave.rejected`
+  is audited;
+- approving a request marks each day `leave` in attendance but leaves existing
+  `holiday` and `weekly_off` rows unchanged; approving over an `absent` row
+  replaces that absence so it is not counted twice;
+- cancelling a pending or approved request writes `leave.cancelled` and removes
+  only attendance rows linked to leave approval; a manually recorded leave
+  row remains;
+- `/leave/balances?year=YYYY` shows entitlement minus approved leave only;
+  pending/rejected requests do not reduce the balance, and a negative
+  remaining value is highlighted;
+- `/leave-types` creates and edits paid/unpaid types; paid/unpaid is locked
+  once records use a type and deactivation is refused while pending requests
+  use it;
+- `payroll` / `Payroll@123456` can view leave and balances but gets 403 for
+  create, approve and leave-type routes; an employee-role account can view and
+  create only its linked employee's leave;
+- an employee-role account with no `users.employee_id` sees no other employee's
+  leave and receives an honest message instead of a form.
+
 ---
 
 ## Next phase
 
-**Phase 4 — Leave workflow.** Entry criteria:
+**Phase 5 — Payroll engine.** Entry criteria:
 
-- Phase 3 reviewed and accepted.
-- Leave types, records and approval/rejection workflow.
-- Optional leave balances.
-- Integration with attendance and unpaid leave calculations.
+- Phase 4 reviewed and accepted.
+- Payroll periods and runs.
+- Attendance and approved leave inputs.
+- Salary structure snapshots and proration.
 
-No Phase 4 work starts until this gate is approved.
+No Phase 5 work starts until this gate is approved.

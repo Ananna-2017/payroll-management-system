@@ -5,11 +5,12 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 3 - Attendance tracking and CSV import complete.**
+> **Current status: Phase 4 - Leave workflow complete.**
 > Authentication, roles, audit logging, departments, designations, employee
 > management, salary components, effective-dated salary structures, daily and
-> monthly attendance, and attendance CSV import/export are implemented.
-> Leave, payroll calculations, tax rules, payslips and reports are **not**
+> monthly attendance, attendance CSV import/export, and leave requests with an
+> approval workflow and derived balances are implemented.
+> Payroll calculations, tax rules, payslips and reports are **not**
 > implemented yet.
 > See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
@@ -145,6 +146,21 @@ Covered in Phase 3:
 - CSV export formula-injection neutralisation and audit rows
 - attendance view/update/import permission checks for limited roles
 
+Covered in Phase 4:
+
+- leave types with paid/unpaid treatment and optional annual entitlement
+- leave request validation: real dates, inclusive days, joining/exit bounds,
+  active employee/type checks and pending/approved overlap prevention
+- approve/reject workflow with notes, reviewer metadata and audit rows
+- approval projects leave into attendance without overwriting holiday or
+  weekly-off rows, so absence is never counted twice
+- cancellation removes only attendance rows linked to the leave approval
+- derived balances and a payroll-ready approved paid/unpaid leave summary
+- self-service scoping through `users.employee_id`, with an honest message for
+  unlinked accounts
+- leave view/create/approve and leave-type management permission checks for
+  limited roles
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -164,24 +180,26 @@ Covered in Phase 3:
 app/
   Config/          Routes, filters, services, security, app settings, pager
   Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees,
-                   Reference, Salary, Attendance)
+                   Reference, Salary, Attendance, Leave)
   Database/
     Migrations/    Baseline schema (RBAC, employees, salary, attendance,
                    leave, payroll, tax)
-    Seeds/         RBAC, users, company settings
+    Seeds/         RBAC, users, company settings, leave types
   Filters/         AuthFilter, GuestFilter, PermissionFilter
   Helpers/         auth_helper.php, app_helper.php
   Models/          UserModel, AuditLogModel, CompanySettingModel,
                    EmployeeModel, DepartmentModel, DesignationModel,
                    SalaryComponentModel, SalaryStructureModel,
-                   SalaryStructureItemModel, AttendanceRecordModel
+                   SalaryStructureItemModel, AttendanceRecordModel,
+                   LeaveTypeModel, LeaveRecordModel
   Services/        Auth\AuthService, Audit\AuditLogService,
                    Employees\EmployeeService, Reference\ReferenceDataService,
                    Salary\SalaryCalculator, Salary\SalaryComponentService,
                    Salary\SalaryStructureService,
-                   Attendance\AttendanceService, Attendance\AttendanceCsvService
+                   Attendance\AttendanceService, Attendance\AttendanceCsvService,
+                   Leave\LeaveService
   Views/           Layouts, components, auth, dashboard, profile, employees,
-                   reference, salary, attendance, pager, errors
+                   reference, salary, attendance, leave, pager, errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -197,8 +215,8 @@ Prefer new migrations over editing applied ones.
 | 1 | Employees and reference data | Complete |
 | 2 | Salary components and structures | Complete |
 | 3 | Attendance and CSV import | Complete |
-| 4 | Leave workflow | Next |
-| 5 | Payroll engine | Not started |
+| 4 | Leave workflow | Complete |
+| 5 | Payroll engine | Next |
 | 6 | Configurable Bangladesh tax rules | Not started |
 | 7 | Payslips, PDF and reports | Not started |
 | 8 | Hardening and release | Not started |

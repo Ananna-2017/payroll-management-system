@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call('App\Database\Seeds\RbacSeeder');
+        $this->call('App\Database\Seeds\LeaveTypeSeeder');
         $this->call('App\Database\Seeds\UserSeeder');
         $this->call('App\Database\Seeds\CompanySettingsSeeder');
     }

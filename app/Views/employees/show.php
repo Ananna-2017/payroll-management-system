@@ -114,9 +114,15 @@ $canDeactivate = auth_can('employee.deactivate');
         <?php endif; ?>
     </li>
     <li class="nav-item" role="presentation">
-        <span class="nav-link disabled" aria-disabled="true" title="Leave arrives in Phase 4">
-            Leave <span class="soon-badge soon-badge-light">Phase 4</span>
-        </span>
+        <?php if (auth_can('leave.view')): ?>
+            <a class="nav-link" href="<?= site_url('leave?employee_id=' . $employee['id']) ?>">
+                Leave
+            </a>
+        <?php else: ?>
+            <span class="nav-link disabled" aria-disabled="true" title="You do not have leave access">
+                Leave
+            </span>
+        <?php endif; ?>
     </li>
     <li class="nav-item" role="presentation">
         <span class="nav-link disabled" aria-disabled="true" title="Payroll history arrives in Phase 5">

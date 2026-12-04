@@ -53,6 +53,23 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('attendance/import/commit', 'Attendance\AttendanceController::commitImport', ['filter' => 'permission:attendance.import']);
     $routes->get('attendance/export', 'Attendance\AttendanceController::export', ['filter' => 'permission:attendance.view']);
 
+    // Leave requests, review workflow and derived balances.
+    $routes->get('leave', 'Leave\LeaveController::index', ['filter' => 'permission:leave.view']);
+    $routes->get('leave/create', 'Leave\LeaveController::create', ['filter' => 'permission:leave.create']);
+    $routes->post('leave/create', 'Leave\LeaveController::store', ['filter' => 'permission:leave.create']);
+    $routes->post('leave/(:num)/approve', 'Leave\LeaveController::approve/$1', ['filter' => 'permission:leave.approve']);
+    $routes->post('leave/(:num)/reject', 'Leave\LeaveController::reject/$1', ['filter' => 'permission:leave.approve']);
+    $routes->post('leave/(:num)/cancel', 'Leave\LeaveController::cancel/$1', ['filter' => 'permission:leave.create']);
+    $routes->get('leave/balances', 'Leave\LeaveController::balances', ['filter' => 'permission:leave.view']);
+
+    // Leave type reference data.
+    $routes->get('leave-types', 'Leave\LeaveTypeController::index', ['filter' => 'permission:reference.manage']);
+    $routes->post('leave-types', 'Leave\LeaveTypeController::store', ['filter' => 'permission:reference.manage']);
+    $routes->get('leave-types/(:num)/edit', 'Leave\LeaveTypeController::edit/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('leave-types/(:num)/update', 'Leave\LeaveTypeController::update/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('leave-types/(:num)/activate', 'Leave\LeaveTypeController::activate/$1', ['filter' => 'permission:reference.manage']);
+    $routes->post('leave-types/(:num)/deactivate', 'Leave\LeaveTypeController::deactivate/$1', ['filter' => 'permission:reference.manage']);
+
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
     $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);
