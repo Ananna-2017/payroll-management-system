@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-04
-**Current phase:** Phase 5 — Payroll calculation and finalization
-**Phase state:** Complete, awaiting review gate for Phase 6
+**Current phase:** Phase 6 — Configurable Bangladesh tax rules
+**Phase state:** Complete, awaiting review gate for Phase 7
 
 ---
 
@@ -145,8 +145,38 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `composer test` — **115 tests, 750 assertions, OK** |
 | HTTP smoke test | Met | Authenticated dashboard, payroll periods and payroll runs return 200 with expected headings |
 
-Phase gate reached. Tax rules, payslips and reports remain untouched for Phase 6
-and Phase 7.
+Phase gate reached. Tax rules, payslips and reports remained untouched at this
+gate.
+
+---
+
+## Phase 6 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** tax rules reviewed by a qualified person; threshold/boundary tests
+> pass; no hard-coded tax values.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Versioned tax rule sets | Met | Draft/active/archived rule sets with tax-year and version labels, effective-from/to dates, notes, creator and reviewer metadata |
+| Configurable slabs | Met | Ordered progressive slabs with lower/upper limits and decimal rates; overlap rejection, one unbounded final slab, boundary-safe maths |
+| Exemption and rebate configuration | Met | Threshold, exemption, rebate and cap rules support fixed amounts or percentages with optional limits; malformed or ambiguous rules are rejected |
+| Rule-set lifecycle | Met | Only drafts are editable; activation requires reviewer confirmation, at least one valid slab and no effective-date overlap with another active set; active sets are immutable and archived sets are retained for audit |
+| Qualified review gate | Met | Activation requires the reviewer checkbox and records `approved_by`/`approved_at`, clears the placeholder flag and writes a `tax_rule_set.activated` audit row |
+| No hard-coded tax values | Met | No legal Bangladesh rates/thresholds exist in application code. The seeder creates an inactive, empty `PLACEHOLDER - NOT FOR PRODUCTION` draft; payroll with no active rule set calculates `0.00` tax and records an explicit warning |
+| Tax calculation | Met | Deterministic integer-paisa engine applies thresholds, exemptions, progressive slabs, rebates and caps in a documented order with per-slab and per-rule breakdowns |
+| Payroll integration | Met | Income tax is calculated on taxable earnings after unpaid-absence reduction, stored separately from `total_deductions`, subtracted from net pay and linked to `payroll_runs.tax_rule_set_id` |
+| Rule-version snapshot | Met | Every taxed payroll item stores the full rule set, slabs, exemption rules and calculation breakdown in `tax_snapshot_json`; finalized amounts remain unchanged if rules are later archived |
+| Tax overrides | Met | `tax.override` permission, mandatory 5–255 character reason, negative-net protection, before/after audit event and review-state reset; overrides are blocked on locked runs |
+| Permissions on every action | Met | `tax.view`, `tax.configure` and `tax.override` route filters; super-admin-only access by default; limited-role tests pass |
+| Threshold and boundary tests | Met | Unit tests cover progressive portions, exact slab boundaries, one-paisa-over boundaries, threshold/exemption/rebate/cap ordering, zero-floor exemption, overlap and malformed-rule rejection |
+| Feature and workflow tests | Met | `tests/feature/TaxTest.php` covers guest/role denial, lifecycle validation, reviewer confirmation, overlap prevention, active immutability, payroll tax + snapshot, audited override, override validation and missing-rule warnings |
+| Test suite | Met | `php vendor/bin/phpunit --no-coverage` — **130 tests, 856 assertions, OK** |
+| HTTP smoke test | Met | Authenticated login, tax list, tax detail, create form and payroll runs returned 200 with the expected placeholder warning and headings |
+
+Phase gate reached. Payslips, PDF output and reports remain untouched for
+Phase 7.
 
 ---
 
@@ -196,8 +226,8 @@ live in `public/assets/css/app.css` and `public/assets/js/app.js`.
 
 ### Database
 
-Eight idempotent baseline migrations under `app/Database/Migrations/`
-(`2026-11-25-000001` … `2026-12-02-000008`) covering:
+Nine idempotent migrations under `app/Database/Migrations/`
+(`2026-11-25-000001` … `2026-12-04-000009`) covering:
 
 1. users, roles, permissions, `role_permissions`, `user_roles`
 2. company settings + audit logs
@@ -206,7 +236,8 @@ Eight idempotent baseline migrations under `app/Database/Migrations/`
 5. attendance records
 6. leave types and leave records
 7. payroll periods, runs, items, item lines
-8. tax rule sets and tax slabs
+8. tax rule sets, tax slabs and tax exemption/rebate rules
+9. payroll item tax snapshot and tax override audit fields
 
 **Reconciliation note:** the local `payroll_mvp` database already contained a
 fully populated schema and demo data whose source code was missing. The
@@ -224,7 +255,9 @@ builds the identical schema from scratch. A pre-seed dump was taken to
   reset to the documented values on each run, production never resets an
   existing password and requires `SEED_ADMIN_PASSWORD`.
 - `CompanySettingsSeeder` — single settings row, never overwrites.
-- `DatabaseSeeder` — calls the three seeders in order.
+- `TaxRuleSetSeeder` — one inactive, empty `PLACEHOLDER - NOT FOR PRODUCTION`
+  draft. It is deliberately not activatable and contains no legal tax values.
+- `DatabaseSeeder` — calls the four seeders in order.
 
 ### Authentication, authorization and audit
 
@@ -615,6 +648,103 @@ Result: **115 tests, 750 assertions — OK** (`composer test`).
 
 ---
 
+## Delivered in Phase 6
+
+### Models
+
+- `TaxRuleSetModel` — draft/active/archived lifecycle, status labels and badge
+  classes, filtered search with creator/approver joins and slab/rule counts,
+  effective-period resolution, active-overlap detection and duplicate-version
+  checks.
+- `TaxSlabModel` — ordered slab lookup, maximum display order and draft
+  cleanup.
+- `TaxExemptionModel` — supported rule types (`threshold`, `exemption`,
+  `rebate`, `cap`), human-readable labels, ordered lookup, unique rule-code
+  checks and draft cleanup.
+- `PayrollItemModel` — accepts the new tax snapshot and override audit fields.
+- `PayrollRunModel` — joins the rule-set version/year/status/placeholder flag
+  and aggregates `income_tax` into run totals.
+
+### Services
+
+- `App\Services\Tax\TaxCalculator`
+  - converts money to integer paisa and rates to ten-thousandths of a percent
+  - applies threshold rules, then exemptions, then progressive slabs, then
+    rebates, then caps in a documented, deterministic order
+  - enforces non-overlapping slabs and that only the final slab is unbounded
+  - rejects ambiguous rules, unsupported rule types and invalid decimals
+  - returns formatted totals plus per-slab and per-rule breakdowns
+- `App\Services\Tax\TaxService`
+  - creates draft rule sets and edits only drafts
+  - validates tax year, version, effective dates, notes and duplicate versions
+  - adds/deletes slabs with boundary and overlap validation
+  - adds/deletes threshold/exemption/rebate/cap rules with exactly-one-of
+    amount-or-percentage validation
+  - activates only after reviewer confirmation, valid configuration and
+    effective-date overlap checks; records approval metadata
+  - archives active sets, deletes drafts and audits every mutation
+  - resolves the single active rule set for a payroll period, warning instead
+    of guessing when none or too many apply
+- `App\Services\Payroll\PayrollCalculator`
+  - calculates taxable earnings only from taxable earning lines
+  - reduces taxable income by unpaid-absence deductions
+  - applies the configured tax rule set, adds an income-tax line and keeps tax
+    out of `total_deductions`
+  - includes taxable income and the tax result in the calculation payload
+- `App\Services\Payroll\PayrollService`
+  - resolves tax rules before calculation and includes them in each item
+  - stores the complete rule-set and calculation snapshot in
+    `tax_snapshot_json` and links the run to `tax_rule_set_id`
+  - records missing/ambiguous/missing-slab tax warnings
+  - persists the run even when no active rule set exists, with `0.00` tax
+  - applies reasoned, audited tax overrides to calculated/reviewed items,
+    rejects negative net pay and resets the review state
+
+### Controllers and routes
+
+- `Tax\TaxRuleSetController` — list/search, create, detail, update, slab and
+  exemption add/delete, activate, archive and delete.
+- `Payroll\PayrollRunController::overrideTax` — reasoned override endpoint.
+- Routes use `permission:tax.view` for reads, `tax.configure` for configuration
+  mutations and `tax.override` for payroll tax overrides. No auto-routing
+  dependency.
+
+### UI
+
+- Tax rule-set list with search/status filters, effective windows, placeholder
+  badges, slab/rule counts, approval metadata and draft creation form.
+- Rule-set detail with editable draft details, slab table and add/delete forms,
+  threshold/exemption/rebate/cap table and add/delete forms, rule-type guidance
+  and activation/archive/delete controls.
+- Reviewer confirmation checkbox blocks activation until a qualified reviewer
+  confirms the configuration; validation errors are shown inline.
+- Payroll run detail shows the resolved rule version, tax totals, per-item tax
+  snapshot, slab/rule breakdown, override badge/reason and an override modal
+  with amount and mandatory reason.
+- Sidebar Tax Rules link is live, the phase footer reads Phase 6 and the
+  dashboard roadmap marks Phase 6 current with tax features listed.
+- The seeded placeholder is visibly labelled **PLACEHOLDER - NOT FOR
+  PRODUCTION** and carries an explicit warning.
+
+### Tests
+
+`tests/unit/TaxCalculatorTest.php` covers progressive slab portions, exact and
+one-paisa-over boundaries, threshold/exemption/rebate/cap ordering, zero-floor
+exemptions, overlapping slabs, multiple unbounded slabs, ambiguous rules,
+unknown rule types and an empty slab set.
+
+`tests/feature/TaxTest.php` covers guest and employee-role denial, draft
+creation and page rendering, slab overlap/backwards-range validation, rule
+validation, reviewer confirmation, activation metadata and audit rows, active
+immutability, active-date overlap prevention, payroll tax calculation with a
+snapshot, audited override with reason, invalid override rejection, and the
+explicit missing-rule-set warning/zero-tax path.
+
+Result: **130 tests, 856 assertions — OK** (`php vendor/bin/phpunit
+--no-coverage`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -636,10 +766,9 @@ Result: **115 tests, 750 assertions — OK** (`composer test`).
    predate the source code, plus six salary components and four active salary
    structures. They are now editable/viewable through the Phase 1 and Phase 2
    screens; the seeders intentionally do not create or overwrite them.
-7. **Salary calculations now feed payroll, but tax is not calculated.** The
-   `SalaryCalculator` remains the single source of truth for component totals;
-   `PayrollCalculator` adds proration and attendance deductions. Income tax is
-   always `0.00` until Phase 6 adds reviewed, configurable rules.
+7. **Salary calculations now feed payroll and tax.** The `SalaryCalculator`
+   remains the single source of truth for component totals; `PayrollCalculator`
+   adds proration, attendance deductions and configured income tax.
 8. **No PDF/export library yet** — intentionally deferred to Phase 7.
 9. **Payroll consumes attendance and approved leave.** Absent, half-day and
    unpaid-leave days are deducted once; holiday and weekly-off attendance take
@@ -659,9 +788,10 @@ Result: **115 tests, 750 assertions — OK** (`composer test`).
 13. **Leave requests are full-day only.** There is no half-day or hourly
     leave, and approval does not change payroll data by itself; it only
     projects leave into attendance and feeds payroll's approved-day map.
-14. **Tax rules are deliberately absent.** No legal Bangladesh tax thresholds,
-    slabs or rebates are configured or hard-coded in Phase 5. Run totals show
-    zero income tax until the Phase 6 rule sets are implemented and reviewed.
+14. **No legal Bangladesh tax values are supplied.** The application ships no
+    statutory thresholds, slabs or rebates and makes no legal interpretation.
+    A qualified reviewer must configure and activate a rule set. Until then,
+    payroll shows `0.00` tax with an explicit missing-rule warning.
 15. **Adjustment runs are not implemented.** Reversing a finalized or published
     run retains its snapshot, reopens the period and allows a new run. There is
     no partial adjustment or supplementary-run workflow yet.
@@ -672,6 +802,20 @@ Result: **115 tests, 750 assertions — OK** (`composer test`).
 17. **Payroll attendance is cutoff-based.** Attendance after the period cutoff
     is ignored and the day remains paid in this run; a later adjustment run is
     required to reflect it.
+18. **Tax is calculated per payroll period, not annualised.** The engine applies
+    the configured slabs to the taxable earnings in the run. Annual tax
+    projection, investment rebates, carry-forward and year-end reconciliation
+    are outside the MVP and must be reviewed before production use.
+19. **One active rule set per period.** If active effective-date windows overlap
+    or more than one set covers a period, payroll refuses to guess, records a
+    warning and uses `0.00` tax until the overlap is resolved.
+20. **Tax snapshots are the audit source.** Editing paid/finalized payroll items
+    directly in the database bypasses the application controls. Production
+    deployments should add database restrictions for locked snapshots.
+21. **Overrides are exceptional and review-resetting.** A user with
+    `tax.override` can change an item's income tax with a mandatory reason; the
+    change is audited and a reviewed run returns to calculated status so it must
+    be reviewed again before finalization.
 
 ---
 
@@ -812,18 +956,48 @@ Then confirm the Phase 5 screens:
 - `hr` (`Hr@12345678`) can create, calculate and review but gets 403 for
   finalize; `payroll` (`Payroll@123456`) can finalize and publish but gets 403
   for reverse; an employee-role account gets 403 on payroll routes;
-- run totals show income tax as `0.00` with the explicit "not configured in
-  this phase" note — no tax rule is invented.
+- run totals show income tax as `0.00` with the explicit "No active rule set"
+  note when no rule set is active — no tax rule is invented.
+
+Then confirm the Phase 6 screens:
+
+- `/tax/rule-sets` lists the seeded **PLACEHOLDER - NOT FOR PRODUCTION** draft
+  with an explicit warning that it cannot be activated until reviewed; the
+  create form makes a new draft;
+- a draft rejects backwards effective dates, duplicate version labels, a slab
+  whose upper limit is not above its lower limit, overlapping slabs, invalid
+  rates and a rule that supplies both amount and percentage;
+- adding a valid slab and threshold/exemption/rebate/cap rule updates the
+  detail page; deleting works only on a draft;
+- activation without the reviewer checkbox, without a slab, or while another
+  active rule set overlaps the effective window is refused with an explanatory
+  error;
+- successful activation records the approver and timestamp, clears the
+  placeholder flag, makes the rule set immutable and writes
+  `tax_rule_set.activated`;
+- archiving an active rule set leaves existing payroll snapshots unchanged;
+- a payroll period covered by an active rule set calculates income tax, adds an
+  income-tax line, stores `tax_snapshot_json` and shows the rule version and
+  slab/rule breakdown on the run detail page;
+- a payroll period with no active rule set calculates `0.00` tax and records a
+  `tax_rule_set_missing` warning rather than inventing a rate;
+- an authorized user can override an item tax only with a 5–255 character
+  reason; the item, net salary and audit log update, the review state resets,
+  and a locked/finalized run or a tax that would make net pay negative is
+  refused;
+- `hr` (`Hr@12345678`), `payroll` (`Payroll@123456`) and employee-role accounts
+  get 403 on tax configuration and override routes because only
+  `super_admin` has `tax.view`, `tax.configure` and `tax.override` by default.
 
 ---
 
 ## Next phase
 
-**Phase 6 — Bangladesh tax rules.** Entry criteria:
+**Phase 7 — Payslips, PDF output and reports.** Entry criteria:
 
-- Phase 5 reviewed and accepted, with calculation correctness confirmed.
-- Configurable tax rule sets, versions and slabs.
-- Exemption/rebate and threshold/boundary tests.
-- No hard-coded legal tax values without qualified review.
+- Phase 6 reviewed and accepted, including reviewer approval of any configured
+  tax rule values.
+- Immutable payroll tax snapshots and override audit trails confirmed.
+- Payslip generation, PDF output, registers, summaries and exports.
 
-No Phase 6 work starts until this gate is approved.
+No Phase 7 work starts until this gate is approved.

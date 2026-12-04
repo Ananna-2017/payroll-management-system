@@ -84,8 +84,9 @@ class PayrollRunController extends BaseController
         $lines      = model(PayrollItemLineModel::class)->forItems($itemIds);
 
         foreach ($items as &$item) {
-            $item['warnings'] = $this->decodeJson($item['warnings_json'] ?? null);
-            $item['lines']    = array_map(
+            $item['warnings']     = $this->decodeJson($item['warnings_json'] ?? null);
+            $item['tax_snapshot'] = $this->decodeJson($item['tax_snapshot_json'] ?? null);
+            $item['lines']        = array_map(
                 function (array $line): array {
                     $line['details'] = $this->decodeJson($line['calculation_details'] ?? null);
 
@@ -114,6 +115,8 @@ class PayrollRunController extends BaseController
             'canPublish'   => $status === PayrollRunModel::STATUS_FINALIZED && auth_can('payroll.publish'),
             'canReverse'   => in_array($status, [PayrollRunModel::STATUS_FINALIZED, PayrollRunModel::STATUS_PUBLISHED], true)
                 && auth_can('payroll.reverse'),
+            'canOverrideTax' => in_array($status, [PayrollRunModel::STATUS_CALCULATED, PayrollRunModel::STATUS_REVIEWED], true)
+                && auth_can('tax.override'),
             'isLocked'     => in_array($status, PayrollRunModel::LOCKED_STATUSES, true),
         ]);
     }
@@ -190,6 +193,25 @@ class PayrollRunController extends BaseController
         return redirect()
             ->to(site_url('payroll/runs/' . $id))
             ->with('success', 'Payroll run reversed and the period reopened.');
+    }
+
+    public function overrideTax(int $runId, int $itemId): RedirectResponse
+    {
+        $result = (new PayrollService())->overrideItemTax(
+            $runId,
+            $itemId,
+            (string) $this->request->getPost('tax_amount'),
+            (string) $this->request->getPost('override_reason'),
+            (int) auth_id(),
+        );
+
+        if (! $result['ok']) {
+            return $this->backWithFailure($runId, $result['errors'], 'The tax override was not saved.');
+        }
+
+        return redirect()
+            ->to(site_url('payroll/runs/' . $runId))
+            ->with('success', 'Income tax override saved and audited. Review the payroll again before finalizing.');
     }
 
     /**

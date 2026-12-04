@@ -132,7 +132,16 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
             <div>
                 <div class="stat-label">Income tax</div>
                 <div class="stat-value stat-value-sm"><?= esc(bdt($totals['tax_total'])) ?></div>
-                <div class="stat-meta">Not configured in this phase</div>
+                <div class="stat-meta">
+                    <?php if ($run['tax_rule_version'] !== null): ?>
+                        <?= esc((string) $run['tax_rule_version']) ?>
+                        <?php if ((int) $run['tax_rule_placeholder'] === 1): ?>
+                            <span class="badge text-bg-warning ms-1">Placeholder</span>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        No active rule set
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </div>
@@ -355,7 +364,22 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
                             <td class="text-end"><?= esc(bdt($item['basic_salary_snapshot'])) ?></td>
                             <td class="text-end"><?= esc(bdt($item['gross_earnings'])) ?></td>
                             <td class="text-end text-danger-emphasis"><?= esc(bdt($item['total_deductions'])) ?></td>
-                            <td class="text-end"><?= esc(bdt($item['income_tax'])) ?></td>
+                            <td class="text-end">
+                                <div><?= esc(bdt($item['income_tax'])) ?></div>
+                                <?php if ($item['tax_override_reason'] !== null && $item['tax_override_reason'] !== ''): ?>
+                                    <span class="badge text-bg-warning">Override</span>
+                                <?php endif; ?>
+                                <?php if ($canOverrideTax): ?>
+                                    <button class="btn btn-link btn-sm p-0" type="button"
+                                            data-bs-toggle="modal" data-bs-target="#taxOverrideModal"
+                                            data-override-action="<?= esc(site_url('payroll/runs/' . $run['id'] . '/items/' . $item['id'] . '/tax-override'), 'attr') ?>"
+                                            data-override-employee="<?= esc($item['employee_name_snapshot'], 'attr') ?>"
+                                            data-override-amount="<?= esc($item['income_tax'], 'attr') ?>"
+                                            data-override-current="<?= esc(bdt($item['income_tax']), 'attr') ?>">
+                                        Override tax
+                                    </button>
+                                <?php endif; ?>
+                            </td>
                             <td class="text-end fw-semibold"><?= esc(bdt($item['net_salary'])) ?></td>
                             <td class="text-end">
                                 <button class="btn btn-sm btn-outline-secondary" type="button"
@@ -377,6 +401,90 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
                                                         <li><?= esc((string) ($warning['message'] ?? '')) ?></li>
                                                     <?php endforeach; ?>
                                                 </ul>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php
+                                        $taxSnapshot   = $item['tax_snapshot'];
+                                        $taxCalc       = is_array($taxSnapshot['calculation'] ?? null) ? $taxSnapshot['calculation'] : [];
+                                        $taxSlabs      = is_array($taxCalc['slab_breakdown'] ?? null) ? $taxCalc['slab_breakdown'] : [];
+                                        $taxRules      = is_array($taxCalc['rule_breakdown'] ?? null) ? $taxCalc['rule_breakdown'] : [];
+                                        ?>
+                                        <?php if ($taxSnapshot !== []): ?>
+                                            <div class="border rounded bg-white p-2 mb-2 small">
+                                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                    <span class="fw-semibold">
+                                                        <i class="bi bi-percent me-1"></i>Tax snapshot
+                                                    </span>
+                                                    <span class="badge text-bg-light">
+                                                        <?= esc((string) ($taxSnapshot['version_label'] ?? '')) ?>
+                                                        &middot; <?= esc((string) ($taxSnapshot['tax_year'] ?? '')) ?>
+                                                    </span>
+                                                </div>
+
+                                                <?php if ($item['tax_override_reason'] !== null && $item['tax_override_reason'] !== ''): ?>
+                                                    <div class="alert alert-warning py-2 px-2 mb-2">
+                                                        <div class="fw-semibold">Tax override applied</div>
+                                                        <div>
+                                                            Current tax: <?= esc(bdt($item['income_tax'])) ?>.
+                                                            Rule-calculated tax was <?= esc(bdt($taxCalc['tax'] ?? '0.00')) ?>.
+                                                        </div>
+                                                        <div>Reason: <?= esc((string) $item['tax_override_reason']) ?></div>
+                                                        <?php if ($item['tax_override_at'] !== null): ?>
+                                                            <div class="text-muted"><?= esc(app_datetime($item['tax_override_at'])) ?></div>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endif; ?>
+
+                                                <div class="d-flex flex-wrap gap-3 mb-2">
+                                                    <span>Taxable income: <strong><?= esc(bdt($taxCalc['taxable_income'] ?? '0.00')) ?></strong></span>
+                                                    <span>After reductions: <strong><?= esc(bdt($taxCalc['taxable_after_reductions'] ?? '0.00')) ?></strong></span>
+                                                    <span>Gross tax: <strong><?= esc(bdt($taxCalc['gross_tax'] ?? '0.00')) ?></strong></span>
+                                                    <span>Exemptions: <strong><?= esc(bdt($taxCalc['exemption'] ?? '0.00')) ?></strong></span>
+                                                    <span>Rebates: <strong><?= esc(bdt($taxCalc['rebate'] ?? '0.00')) ?></strong></span>
+                                                    <span>Cap: <strong><?= $taxCalc['cap'] === null ? 'None' : esc(bdt($taxCalc['cap'])) ?></strong></span>
+                                                    <span>Rule tax: <strong><?= esc(bdt($taxCalc['tax'] ?? '0.00')) ?></strong></span>
+                                                </div>
+
+                                                <?php if ($taxSlabs !== []): ?>
+                                                    <div class="table-responsive mb-2">
+                                                        <table class="table table-sm table-borderless align-middle mb-0">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th scope="col">Slab</th>
+                                                                    <th scope="col" class="text-end">Rate</th>
+                                                                    <th scope="col" class="text-end">Taxable</th>
+                                                                    <th scope="col" class="text-end">Tax</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                <?php foreach ($taxSlabs as $slab): ?>
+                                                                    <tr>
+                                                                        <td>
+                                                                            <?= esc(bdt($slab['lower_limit'] ?? '0.00')) ?>
+                                                                            <?= ($slab['upper_limit'] ?? null) === null ? 'and above' : 'to ' . esc(bdt($slab['upper_limit'])) ?>
+                                                                        </td>
+                                                                        <td class="text-end"><?= esc((string) ($slab['rate_percent'] ?? '0')) ?>%</td>
+                                                                        <td class="text-end"><?= esc(bdt($slab['taxable_amount'] ?? '0.00')) ?></td>
+                                                                        <td class="text-end"><?= esc(bdt($slab['tax_amount'] ?? '0.00')) ?></td>
+                                                                    </tr>
+                                                                <?php endforeach; ?>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                <?php endif; ?>
+
+                                                <?php if ($taxRules !== []): ?>
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        <?php foreach ($taxRules as $rule): ?>
+                                                            <span class="badge text-bg-light fw-normal">
+                                                                <?= esc((string) ($rule['rule_code'] ?? '')) ?>
+                                                                (<?= esc(ucfirst((string) ($rule['rule_type'] ?? ''))) ?>):
+                                                                <?= esc(bdt($rule['applied_amount'] ?? '0.00')) ?>
+                                                            </span>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
                                         <?php endif; ?>
 
@@ -516,5 +624,79 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
             </div>
         </div>
     </div>
+<?php endif; ?>
+
+<?php if ($canOverrideTax): ?>
+    <div class="modal fade" id="taxOverrideModal" tabindex="-1" aria-labelledby="taxOverrideModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" action="" id="taxOverrideForm" data-loading>
+                    <?= csrf_field() ?>
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="taxOverrideModalLabel">Override income tax</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-warning small">
+                            Overrides are written to the audit log with the reason you provide. The run returns to
+                            calculated status and must be reviewed again before finalization.
+                        </div>
+                        <p class="mb-2 small">
+                            Employee: <strong id="taxOverrideEmployee"></strong><br>
+                            Rule-calculated tax: <strong id="taxOverrideCurrent"></strong>
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label" for="tax_amount">Override tax amount <span class="text-danger">*</span></label>
+                            <input type="text" inputmode="decimal" class="form-control" id="tax_amount" name="tax_amount"
+                                   required value="<?= esc(old('tax_amount')) ?>">
+                            <div class="form-text">Use a decimal amount such as 1250.00. Zero is allowed.</div>
+                            <?php if (isset($errors['tax_amount'])): ?>
+                                <div class="text-danger small mt-1"><?= esc($errors['tax_amount']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <div>
+                            <label class="form-label" for="override_reason">Reason <span class="text-danger">*</span></label>
+                            <textarea class="form-control" id="override_reason" name="override_reason" rows="3"
+                                      minlength="5" maxlength="255" required
+                                      placeholder="Explain why this tax amount differs from the configured rules."><?= esc(old('override_reason')) ?></textarea>
+                            <div class="form-text">5 to 255 characters. This reason is written to the audit log.</div>
+                            <?php if (isset($errors['override_reason'])): ?>
+                                <div class="text-danger small mt-1"><?= esc($errors['override_reason']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-pencil-square me-1"></i>Save override
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modal = document.getElementById('taxOverrideModal');
+
+            if (!modal) {
+                return;
+            }
+
+            modal.addEventListener('show.bs.modal', function (event) {
+                var trigger = event.relatedTarget;
+
+                if (!trigger) {
+                    return;
+                }
+
+                document.getElementById('taxOverrideForm').setAttribute('action', trigger.getAttribute('data-override-action'));
+                document.getElementById('taxOverrideEmployee').textContent = trigger.getAttribute('data-override-employee');
+                document.getElementById('taxOverrideCurrent').textContent = trigger.getAttribute('data-override-current');
+                document.getElementById('tax_amount').value = trigger.getAttribute('data-override-amount');
+            });
+        });
+    </script>
 <?php endif; ?>
 <?= $this->endSection() ?>

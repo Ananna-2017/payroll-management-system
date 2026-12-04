@@ -82,6 +82,20 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('payroll/runs/(:num)/finalize', 'Payroll\PayrollRunController::finalize/$1', ['filter' => 'permission:payroll.finalize']);
     $routes->post('payroll/runs/(:num)/publish', 'Payroll\PayrollRunController::publish/$1', ['filter' => 'permission:payroll.publish']);
     $routes->post('payroll/runs/(:num)/reverse', 'Payroll\PayrollRunController::reverse/$1', ['filter' => 'permission:payroll.reverse']);
+    $routes->post('payroll/runs/(:num)/items/(:num)/tax-override', 'Payroll\PayrollRunController::overrideTax/$1/$2', ['filter' => 'permission:tax.override']);
+
+    // Configurable, versioned tax rule sets.
+    $routes->get('tax/rule-sets', 'Tax\TaxRuleSetController::index', ['filter' => 'permission:tax.view']);
+    $routes->post('tax/rule-sets', 'Tax\TaxRuleSetController::store', ['filter' => 'permission:tax.configure']);
+    $routes->get('tax/rule-sets/(:num)', 'Tax\TaxRuleSetController::show/$1', ['filter' => 'permission:tax.view']);
+    $routes->post('tax/rule-sets/(:num)/update', 'Tax\TaxRuleSetController::update/$1', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/slabs', 'Tax\TaxRuleSetController::addSlab/$1', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/slabs/(:num)/delete', 'Tax\TaxRuleSetController::deleteSlab/$1/$2', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/exemptions', 'Tax\TaxRuleSetController::addExemption/$1', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/exemptions/(:num)/delete', 'Tax\TaxRuleSetController::deleteExemption/$1/$2', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/activate', 'Tax\TaxRuleSetController::activate/$1', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/archive', 'Tax\TaxRuleSetController::archive/$1', ['filter' => 'permission:tax.configure']);
+    $routes->post('tax/rule-sets/(:num)/delete', 'Tax\TaxRuleSetController::delete/$1', ['filter' => 'permission:tax.configure']);
 
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);

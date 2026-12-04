@@ -5,14 +5,16 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 5 - Payroll calculation and finalization complete.**
+> **Current status: Phase 6 - Configurable Bangladesh tax rules complete.**
 > Authentication, roles, audit logging, departments, designations, employee
 > management, salary components, effective-dated salary structures, daily and
 > monthly attendance, attendance CSV import/export, leave requests with an
-> approval workflow and derived balances, and payroll periods/runs with
-> calculation, review, finalization, publish and reversal are implemented.
-> Configurable tax rules, payslips and reports are **not** implemented yet.
-> See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+> approval workflow and derived balances, payroll periods/runs with
+> calculation, review, finalization, publish and reversal, and versioned,
+> reviewer-approved tax rule sets with snapshots and audited overrides are
+> implemented. Payslips, PDF output and reports are **not** implemented yet.
+> No legal Bangladesh tax values are shipped. See
+> [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Requirements
 
@@ -61,6 +63,12 @@ server-side validation and authorization on every action.
    php spark migrate
    php spark db:seed DatabaseSeeder
    ```
+
+   The tax seeder creates only an inactive, empty
+   **PLACEHOLDER - NOT FOR PRODUCTION** draft. No legal Bangladesh tax rates,
+   slabs or rebates are shipped. A qualified reviewer must configure and
+   activate a rule set at `/tax/rule-sets` before payroll applies income tax;
+   until then payroll records `0.00` tax and an explicit missing-rule warning.
 
 5. **Start the development server**
 
@@ -178,6 +186,25 @@ Covered in Phase 5:
 - payroll view/create/calculate/review/finalize/publish/reverse permission
   checks for limited roles
 
+Covered in Phase 6:
+
+- versioned, effective-dated tax rule sets with draft/active/archived lifecycle
+- progressive slabs with overlap detection, boundary-safe integer-paisa maths
+  and a single unbounded final slab
+- threshold, exemption, rebate and cap rules with fixed-amount or percentage
+  configuration and optional limits
+- reviewer-confirmation activation, approval metadata and effective-date
+  overlap prevention
+- no shipped legal tax values: the seeder creates an inactive, empty
+  **PLACEHOLDER - NOT FOR PRODUCTION** draft
+- payroll tax calculation on taxable earnings after unpaid absence, stored
+  separately from deductions and netted correctly
+- full rule-version and calculation snapshots on every taxed payroll item
+- explicit missing/ambiguous rule-set warnings with `0.00` tax
+- permission-gated, reasoned, audited tax overrides that reset review state
+- tax view/configure/override permission checks for limited roles
+- unit boundary tests and feature workflow tests for the full lifecycle
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -197,11 +224,11 @@ Covered in Phase 5:
 app/
   Config/          Routes, filters, services, security, app settings, pager
   Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees,
-                   Reference, Salary, Attendance, Leave, Payroll)
+                   Reference, Salary, Attendance, Leave, Payroll, Tax)
   Database/
-    Migrations/    Baseline schema (RBAC, employees, salary, attendance,
-                   leave, payroll, tax)
-    Seeds/         RBAC, users, company settings, leave types
+    Migrations/    Schema (RBAC, employees, salary, attendance, leave,
+                   payroll, tax rules, tax snapshots)
+    Seeds/         RBAC, users, company settings, leave types, tax placeholder
   Filters/         AuthFilter, GuestFilter, PermissionFilter
   Helpers/         auth_helper.php, app_helper.php
   Models/          UserModel, AuditLogModel, CompanySettingModel,
@@ -209,16 +236,18 @@ app/
                    SalaryComponentModel, SalaryStructureModel,
                    SalaryStructureItemModel, AttendanceRecordModel,
                    LeaveTypeModel, LeaveRecordModel, PayrollPeriodModel,
-                   PayrollRunModel, PayrollItemModel, PayrollItemLineModel
+                   PayrollRunModel, PayrollItemModel, PayrollItemLineModel,
+                   TaxRuleSetModel, TaxSlabModel, TaxExemptionModel
   Services/        Auth\AuthService, Audit\AuditLogService,
                    Employees\EmployeeService, Reference\ReferenceDataService,
                    Salary\SalaryCalculator, Salary\SalaryComponentService,
                    Salary\SalaryStructureService,
                    Attendance\AttendanceService, Attendance\AttendanceCsvService,
                    Leave\LeaveService, Payroll\PayrollCalculator,
-                   Payroll\PayrollService
+                   Payroll\PayrollService, Tax\TaxCalculator, Tax\TaxService
   Views/           Layouts, components, auth, dashboard, profile, employees,
-                   reference, salary, attendance, leave, payroll, pager, errors
+                   reference, salary, attendance, leave, payroll, tax, pager,
+                   errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -236,8 +265,8 @@ Prefer new migrations over editing applied ones.
 | 3 | Attendance and CSV import | Complete |
 | 4 | Leave workflow | Complete |
 | 5 | Payroll engine | Complete |
-| 6 | Configurable Bangladesh tax rules | Next |
-| 7 | Payslips, PDF and reports | Not started |
+| 6 | Configurable Bangladesh tax rules | Complete |
+| 7 | Payslips, PDF and reports | Next |
 | 8 | Hardening and release | Not started |
 
 Navigation entries for unbuilt modules are shown as disabled

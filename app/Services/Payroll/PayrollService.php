@@ -15,6 +15,7 @@ use App\Models\SalaryStructureModel;
 use App\Services\Audit\AuditLogService;
 use App\Services\Leave\LeaveService;
 use App\Services\Salary\SalaryCalculator;
+use App\Services\Tax\TaxService;
 use Throwable;
 
 /**
@@ -40,6 +41,7 @@ final class PayrollService
     private LeaveService $leave;
     private PayrollCalculator $calculator;
     private SalaryCalculator $money;
+    private TaxService $tax;
     private AuditLogService $audit;
 
     public function __construct(
@@ -53,6 +55,7 @@ final class PayrollService
         ?AttendanceRecordModel $attendance = null,
         ?LeaveService $leave = null,
         ?PayrollCalculator $calculator = null,
+        ?TaxService $tax = null,
     ) {
         $this->periods        = $periods ?? model(PayrollPeriodModel::class);
         $this->runs           = $runs ?? model(PayrollRunModel::class);
@@ -64,6 +67,7 @@ final class PayrollService
         $this->attendance     = $attendance ?? model(AttendanceRecordModel::class);
         $this->leave          = $leave ?? new LeaveService();
         $this->calculator     = $calculator ?? new PayrollCalculator();
+        $this->tax            = $tax ?? new TaxService();
         $this->money          = new SalaryCalculator();
         $this->audit          = new AuditLogService();
     }
@@ -250,6 +254,9 @@ final class PayrollService
         $cutoff = (string) $run['attendance_cutoff_date'];
         $policy = (string) (company_setting('payroll_day_policy') ?? 'calendar_days');
 
+        $taxResolution = $this->tax->resolveForPeriod($start, $end);
+        $taxRuleSet    = $taxResolution['rule_set'];
+
         $employees = $this->employees->eligibleForPeriod($start, $end);
         $employeeIds = array_map(static fn (array $row): int => (int) $row['id'], $employees);
 
@@ -282,6 +289,10 @@ final class PayrollService
         $prepared    = [];
         $warnings    = [];
         $itemWarnings = 0;
+
+        foreach ($taxResolution['warnings'] as $taxWarning) {
+            $warnings[] = $taxWarning;
+        }
 
         if ($employees === []) {
             $warnings[] = [
@@ -323,6 +334,7 @@ final class PayrollService
                     $attendanceByEmployee[$employeeId] ?? [],
                     $leaveByEmployee[$employeeId] ?? [],
                     $policy,
+                    $taxRuleSet,
                 );
             } catch (Throwable $e) {
                 log_message('error', 'Payroll calculation failed for employee {employee}: {message}', [
@@ -394,6 +406,11 @@ final class PayrollService
                     'employee_name_snapshot'  => trim((string) $employee['first_name'] . ' ' . (string) ($employee['last_name'] ?? '')),
                     'department_snapshot'     => $employee['department_name'] === null ? null : (string) $employee['department_name'],
                     'designation_snapshot'    => $employee['designation_name'] === null ? null : (string) $employee['designation_name'],
+                    'tax_snapshot_json'       => $this->encodeTaxSnapshot($taxRuleSet, $result['tax_result']),
+                    'tax_override_reason'     => null,
+                    'tax_override_amount'     => null,
+                    'tax_override_by'         => null,
+                    'tax_override_at'         => null,
                     'warnings_json'           => json_encode($result['warnings'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'payment_status'          => 'unpaid',
                 ], true);
@@ -417,11 +434,12 @@ final class PayrollService
             }
 
             $this->runs->update($runId, [
-                'status'        => PayrollRunModel::STATUS_CALCULATED,
-                'calculated_at' => date('Y-m-d H:i:s'),
-                'reviewed_by'   => null,
-                'reviewed_at'   => null,
-                'warnings_json' => json_encode($warnings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'status'          => PayrollRunModel::STATUS_CALCULATED,
+                'tax_rule_set_id' => $taxRuleSet === null ? null : (int) $taxRuleSet['id'],
+                'calculated_at'   => date('Y-m-d H:i:s'),
+                'reviewed_by'     => null,
+                'reviewed_at'     => null,
+                'warnings_json'   => json_encode($warnings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ]);
 
             if (! $db->transStatus()) {
@@ -448,7 +466,11 @@ final class PayrollService
                 count($warnings),
             ),
             null,
-            ['employees' => count($prepared), 'warnings' => count($warnings)],
+            [
+                'employees'       => count($prepared),
+                'warnings'        => count($warnings),
+                'tax_rule_set_id' => $taxRuleSet === null ? null : (int) $taxRuleSet['id'],
+            ],
             null,
             $actorId,
         );
@@ -689,11 +711,184 @@ final class PayrollService
     }
 
     /**
+     * Apply a reviewed tax override to one calculated payroll item.
+     *
+     * Overrides are permission-gated at the route and audited with a mandatory
+     * reason. If the run was already reviewed, the review is invalidated so the
+     * changed totals must be reviewed again before finalization.
+     *
+     * @return array{ok: bool, errors: array<string, string>}
+     */
+    public function overrideItemTax(int $runId, int $itemId, string $amountInput, string $reason, int $actorId): array
+    {
+        $taxMinor = $this->money->toMinor(trim($amountInput));
+        $reason   = trim($reason);
+        $errors   = [];
+
+        if ($taxMinor === null) {
+            $errors['tax_amount'] = 'Enter a valid tax amount of 0.00 or more.';
+        }
+
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 255) {
+            $errors['override_reason'] = 'Enter a reason between 5 and 255 characters.';
+        }
+
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        $run = $this->runs->find($runId);
+
+        if ($run === null) {
+            return $this->failure('Payroll run not found.');
+        }
+
+        if (in_array((string) $run['status'], PayrollRunModel::LOCKED_STATUSES, true)) {
+            return $this->failure('Finalized payroll is locked. Reverse the run before changing tax.');
+        }
+
+        if (! in_array((string) $run['status'], [PayrollRunModel::STATUS_CALCULATED, PayrollRunModel::STATUS_REVIEWED], true)) {
+            return $this->failure('Calculate the payroll run before overriding tax.');
+        }
+
+        $item = $this->items->where('id', $itemId)
+            ->where('payroll_run_id', $runId)
+            ->first();
+
+        if ($item === null) {
+            return $this->failure('Payroll item not found for this run.');
+        }
+
+        $grossMinor      = $this->money->toMinor($item['gross_earnings']);
+        $deductionsMinor = $this->money->toMinor($item['total_deductions']);
+
+        if ($grossMinor === null || $deductionsMinor === null) {
+            return $this->failure('The payroll item amounts are invalid and cannot be overridden.');
+        }
+
+        if ($taxMinor > $grossMinor - $deductionsMinor) {
+            return ['ok' => false, 'errors' => [
+                'tax_amount' => 'Tax cannot exceed earnings after deductions; this would make net salary negative.',
+            ]];
+        }
+
+        $netMinor = $grossMinor - $deductionsMinor - $taxMinor;
+        $before   = [
+            'income_tax' => (string) $item['income_tax'],
+            'net_salary' => (string) $item['net_salary'],
+            'status'     => (string) $run['status'],
+        ];
+
+        $db = db_connect();
+        $db->transBegin();
+
+        try {
+            $this->items->update($itemId, [
+                'income_tax'          => $this->money->formatMinor($taxMinor),
+                'net_salary'          => $this->money->formatMinor($netMinor),
+                'tax_override_reason' => $reason,
+                'tax_override_amount' => $this->money->formatMinor($taxMinor),
+                'tax_override_by'     => $actorId,
+                'tax_override_at'     => date('Y-m-d H:i:s'),
+            ]);
+
+            if ((string) $run['status'] === PayrollRunModel::STATUS_REVIEWED) {
+                $this->runs->update($runId, [
+                    'status'      => PayrollRunModel::STATUS_CALCULATED,
+                    'reviewed_by' => null,
+                    'reviewed_at' => null,
+                ]);
+            }
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Tax override transaction failed.');
+            }
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Payroll tax override failed: {message}', ['message' => $e->getMessage()]);
+
+            return $this->failure('The tax override could not be saved. No changes were saved.');
+        }
+
+        $this->audit->log(
+            'payroll_item.tax_overridden',
+            'payroll_item',
+            $itemId,
+            sprintf(
+                'Income tax for %s (%s) overridden to %s.',
+                (string) $item['employee_name_snapshot'],
+                (string) $item['employee_code_snapshot'],
+                $this->money->formatMinor($taxMinor),
+            ),
+            $before,
+            [
+                'income_tax'       => $this->money->formatMinor($taxMinor),
+                'net_salary'       => $this->money->formatMinor($netMinor),
+                'tax_override'     => $this->money->formatMinor($taxMinor),
+                'run_status'       => (string) $run['status'] === PayrollRunModel::STATUS_REVIEWED
+                    ? PayrollRunModel::STATUS_CALCULATED
+                    : (string) $run['status'],
+            ],
+            $reason,
+            $actorId,
+        );
+
+        return ['ok' => true, 'errors' => []];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function findRun(int $runId): ?array
     {
         return $this->runs->findWithPeriod($runId);
+    }
+
+    /**
+     * @param array<string, mixed>|null $taxRuleSet
+     * @param array<string, mixed>|null $taxResult
+     */
+    private function encodeTaxSnapshot(?array $taxRuleSet, ?array $taxResult): ?string
+    {
+        if ($taxRuleSet === null || $taxResult === null) {
+            return null;
+        }
+
+        $snapshot = [
+            'tax_rule_set_id' => (int) $taxRuleSet['id'],
+            'version_label'   => (string) $taxRuleSet['version_label'],
+            'tax_year'        => (string) $taxRuleSet['tax_year'],
+            'effective_from'  => (string) $taxRuleSet['effective_from'],
+            'effective_to'    => $taxRuleSet['effective_to'] === null ? null : (string) $taxRuleSet['effective_to'],
+            'is_placeholder'  => (int) $taxRuleSet['is_placeholder'],
+            'slabs'           => array_map(
+                static fn (array $slab): array => [
+                    'lower_limit'   => (string) $slab['lower_limit'],
+                    'upper_limit'   => $slab['upper_limit'] === null ? null : (string) $slab['upper_limit'],
+                    'rate_percent'  => (string) $slab['rate_percent'],
+                    'display_order' => (int) $slab['display_order'],
+                ],
+                $taxRuleSet['slabs'] ?? [],
+            ),
+            'exemptions'      => array_map(
+                static fn (array $rule): array => [
+                    'rule_code'    => (string) $rule['rule_code'],
+                    'description'  => (string) $rule['description'],
+                    'rule_type'    => (string) $rule['rule_type'],
+                    'amount'       => $rule['amount'] === null ? null : (string) $rule['amount'],
+                    'percentage'   => $rule['percentage'] === null ? null : (string) $rule['percentage'],
+                    'limit_amount' => $rule['limit_amount'] === null ? null : (string) $rule['limit_amount'],
+                ],
+                $taxRuleSet['exemptions'] ?? [],
+            ),
+            'calculation'     => $taxResult,
+        ];
+
+        $encoded = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $encoded === false ? null : $encoded;
     }
 
     /**

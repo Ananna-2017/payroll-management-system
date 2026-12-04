@@ -163,14 +163,19 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 4</strong><span>Leave workflow &amp; balances</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 5</strong><span>Payroll calculation &amp; finalization</span></div>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="current">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 6</strong><span>Configurable Bangladesh tax rules</span></div>
                         <span class="badge text-bg-primary">Current</span>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
-                        <div><strong>Phase 6–7</strong><span>Tax rules, payslips &amp; reports</span></div>
+                        <div><strong>Phase 7</strong><span>Payslips &amp; reports</span></div>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
@@ -198,7 +203,8 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             </div>
             <div class="col-md-4">
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Finalized runs locked and audited</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Tax remains unconfigured until Phase 6</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Reviewed, effective-dated tax rule sets</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Audited, reasoned tax overrides</div>
             </div>
         </div>
     </div>

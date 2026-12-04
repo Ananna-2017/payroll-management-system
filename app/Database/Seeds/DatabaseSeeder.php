@@ -17,5 +17,6 @@ class DatabaseSeeder extends Seeder
         $this->call('App\Database\Seeds\LeaveTypeSeeder');
         $this->call('App\Database\Seeds\UserSeeder');
         $this->call('App\Database\Seeds\CompanySettingsSeeder');
+        $this->call('App\Database\Seeds\TaxRuleSetSeeder');
     }
 }

@@ -136,13 +136,16 @@ class PayrollRunModel extends Model
             'payroll_runs.*, pp.period_code, pp.period_start, pp.period_end,
             pp.attendance_cutoff_date, pp.status AS period_status,
             cu.full_name AS creator_name, ru.full_name AS reviewer_name,
-            fu.full_name AS finalizer_name, xu.full_name AS reverser_name',
+            fu.full_name AS finalizer_name, xu.full_name AS reverser_name,
+            trs.version_label AS tax_rule_version, trs.tax_year AS tax_rule_year,
+            trs.status AS tax_rule_status, trs.is_placeholder AS tax_rule_placeholder',
         )
             ->join('payroll_periods pp', 'pp.id = payroll_runs.payroll_period_id')
             ->join('users cu', 'cu.id = payroll_runs.created_by', 'left')
             ->join('users ru', 'ru.id = payroll_runs.reviewed_by', 'left')
             ->join('users fu', 'fu.id = payroll_runs.finalized_by', 'left')
             ->join('users xu', 'xu.id = payroll_runs.reversed_by', 'left')
+            ->join('tax_rule_sets trs', 'trs.id = payroll_runs.tax_rule_set_id', 'left')
             ->where('payroll_runs.id', $id)
             ->first();
     }

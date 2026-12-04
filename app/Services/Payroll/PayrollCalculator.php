@@ -7,14 +7,17 @@ namespace App\Services\Payroll;
 use App\Models\AttendanceRecordModel;
 use App\Models\PayrollItemLineModel;
 use App\Services\Salary\SalaryCalculator;
+use App\Services\Tax\TaxCalculator;
 use DateTimeImmutable;
 use InvalidArgumentException;
 
 /**
  * Deterministic payroll arithmetic for one employee and one period.
  *
- * Money is handled in paisa (integer cents). No tax rules are applied here;
- * income tax stays zero until the configurable tax phase lands.
+ * Money is handled in paisa (integer cents). Income tax is calculated from the
+ * taxable snapshot earnings using the supplied active tax rule set. When no
+ * rule set is supplied, tax remains zero and payroll records an explicit
+ * configuration warning rather than guessing a rate.
  *
  * MVP day policy (company setting payroll_day_policy = calendar_days):
  * - the period is counted in calendar days;
@@ -33,10 +36,12 @@ final class PayrollCalculator
     private const SUPPORTED_DAY_POLICIES = ['calendar_days'];
 
     private SalaryCalculator $salaryCalculator;
+    private TaxCalculator $taxCalculator;
 
-    public function __construct(?SalaryCalculator $salaryCalculator = null)
+    public function __construct(?SalaryCalculator $salaryCalculator = null, ?TaxCalculator $taxCalculator = null)
     {
         $this->salaryCalculator = $salaryCalculator ?? new SalaryCalculator();
+        $this->taxCalculator    = $taxCalculator ?? new TaxCalculator($this->salaryCalculator);
     }
 
     /**
@@ -58,6 +63,8 @@ final class PayrollCalculator
      *     full_monthly_gross: string,
      *     daily_rate: string,
      *     unpaid_deduction: string,
+     *     taxable_income: string,
+     *     tax_result: array<string, mixed>|null,
      *     lines: list<array<string, mixed>>,
      *     warnings: list<array{code: string, message: string}>
      * }
@@ -73,6 +80,7 @@ final class PayrollCalculator
         array $attendanceByDate,
         array $leaveByDate,
         string $dayPolicy = 'calendar_days',
+        ?array $taxRuleSet = null,
     ): array {
         if (! in_array($dayPolicy, self::SUPPORTED_DAY_POLICIES, true)) {
             throw new InvalidArgumentException('Unsupported payroll day policy: ' . $dayPolicy);
@@ -196,10 +204,36 @@ final class PayrollCalculator
             ];
         }
 
-        $dailyRateMinor     = $this->roundDiv((int) $full['gross_minor'], $periodDays);
-        $unpaidMinor        = $this->roundDiv($dailyRateMinor * $unpaidHalfDays, 2);
+        $taxableEarningsMinor = 0;
+
+        foreach ($lines as $line) {
+            if ((string) $line['line_type'] === PayrollItemLineModel::TYPE_EARNING
+                && (int) ($line['taxable_snapshot'] ?? 0) === 1) {
+                $taxableEarningsMinor += (int) $line['amount_minor'];
+            }
+        }
+
+        $dailyRateMinor      = $this->roundDiv((int) $full['gross_minor'], $periodDays);
+        $unpaidMinor         = $this->roundDiv($dailyRateMinor * $unpaidHalfDays, 2);
         $totalDeductionMinor = $recurringDeductionMinor + $unpaidMinor;
-        $netMinor            = $grossMinor - $totalDeductionMinor;
+
+        // Unpaid absence reduces taxable earnings: tax must not be calculated on
+        // salary the employee did not actually earn in this period.
+        $taxableMinor = max(0, $taxableEarningsMinor - $unpaidMinor);
+
+        $taxResult      = null;
+        $incomeTaxMinor = 0;
+
+        if ($taxRuleSet !== null) {
+            $taxResult = $this->taxCalculator->calculate(
+                $taxableMinor,
+                is_array($taxRuleSet['slabs'] ?? null) ? $taxRuleSet['slabs'] : [],
+                is_array($taxRuleSet['exemptions'] ?? null) ? $taxRuleSet['exemptions'] : [],
+            );
+            $incomeTaxMinor = (int) $taxResult['tax_minor'];
+        }
+
+        $netMinor = $grossMinor - $totalDeductionMinor - $incomeTaxMinor;
 
         if ($unpaidHalfDays > 0) {
             $lines[] = [
@@ -217,6 +251,27 @@ final class PayrollCalculator
                     'attendance_cutoff'   => $attendanceCutoff,
                     'day_policy'          => $dayPolicy,
                     'missing_attendance'  => count($missingDates),
+                ],
+            ];
+        }
+
+        if ($taxResult !== null) {
+            $lines[] = [
+                'line_type'               => PayrollItemLineModel::TYPE_TAX,
+                'component_code_snapshot' => 'INCOME_TAX',
+                'component_name_snapshot' => 'Income tax',
+                'amount_minor'            => $incomeTaxMinor,
+                'taxable_snapshot'        => 0,
+                'display_order'           => 9995,
+                'calculation_details'     => [
+                    'tax_rule_set'       => (string) ($taxRuleSet['version_label'] ?? ''),
+                    'tax_year'           => (string) ($taxRuleSet['tax_year'] ?? ''),
+                    'taxable_income'     => $taxResult['taxable_income'],
+                    'gross_tax'          => $taxResult['gross_tax'],
+                    'exemptions'         => $taxResult['exemption'],
+                    'rebates'            => $taxResult['rebate'],
+                    'cap'                => $taxResult['cap'] ?? 'none',
+                    'income_tax'         => $taxResult['tax'],
                 ],
             ];
         }
@@ -269,11 +324,13 @@ final class PayrollCalculator
             'basic_salary_snapshot' => $full['basic'],
             'gross_earnings'        => $this->salaryCalculator->formatMinor($grossMinor),
             'total_deductions'      => $this->salaryCalculator->formatMinor($totalDeductionMinor),
-            'income_tax'            => '0.00',
+            'income_tax'            => $this->salaryCalculator->formatMinor($incomeTaxMinor),
             'net_salary'            => $this->salaryCalculator->formatMinor($netMinor),
             'full_monthly_gross'    => $full['gross'],
             'daily_rate'            => $this->salaryCalculator->formatMinor($dailyRateMinor),
             'unpaid_deduction'      => $this->salaryCalculator->formatMinor($unpaidMinor),
+            'taxable_income'        => $this->salaryCalculator->formatMinor($taxableMinor),
+            'tax_result'            => $taxResult,
             'lines'                 => $lines,
             'warnings'              => $warnings,
         ];

@@ -35,7 +35,7 @@ $payroll = [
 
 $admin = [
     ['label' => 'Users & Roles', 'icon' => 'bi-person-gear', 'path' => 'users', 'permission' => 'users.manage', 'phase' => 'Later'],
-    ['label' => 'Tax Rules', 'icon' => 'bi-percent', 'path' => 'tax/rule-sets', 'permission' => 'tax.view', 'phase' => 'Phase 6'],
+    ['label' => 'Tax Rules', 'icon' => 'bi-percent', 'path' => 'tax/rule-sets', 'permission' => 'tax.view', 'phase' => null],
     ['label' => 'Company Settings', 'icon' => 'bi-building', 'path' => 'company-settings', 'permission' => 'settings.manage', 'phase' => 'Phase 8'],
     ['label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'path' => 'audit-logs', 'permission' => 'audit.view', 'phase' => 'Phase 8'],
 ];
@@ -106,7 +106,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 5</span>
-        <span>Payroll engine</span>
+        <span class="badge rounded-pill text-bg-light">Phase 6</span>
+        <span>Configurable tax</span>
     </div>
 </aside>

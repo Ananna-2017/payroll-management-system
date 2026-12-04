@@ -44,6 +44,7 @@ class RbacSeeder extends Seeder
         'reports.export'      => ['module' => 'Reports', 'description' => 'Export payroll reports'],
         'tax.view'            => ['module' => 'Tax Rules', 'description' => 'View tax rule sets'],
         'tax.configure'       => ['module' => 'Tax Rules', 'description' => 'Create and activate tax rules'],
+        'tax.override'        => ['module' => 'Tax Rules', 'description' => 'Override payroll income tax with a reason'],
         'users.manage'        => ['module' => 'Administration', 'description' => 'Manage application users'],
         'roles.manage'        => ['module' => 'Administration', 'description' => 'Manage roles and permissions'],
         'settings.manage'     => ['module' => 'Administration', 'description' => 'Manage company settings'],
