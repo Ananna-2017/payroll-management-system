@@ -172,4 +172,32 @@ class EmployeeModel extends Model
     {
         return $this->where('employment_status', self::STATUS_ACTIVE)->countAllResults();
     }
+
+    /**
+     * Employees whose employment window intersects a payroll period.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function eligibleForPeriod(string $start, string $end): array
+    {
+        return $this->select(
+            'employees.id, employees.employee_code, employees.first_name, employees.last_name,
+            employees.joining_date, employees.exit_date, employees.employment_status,
+            employees.department_id, employees.designation_id,
+            d.department_name, g.designation_name',
+        )
+            ->join('departments d', 'd.id = employees.department_id', 'left')
+            ->join('designations g', 'g.id = employees.designation_id', 'left')
+            ->where('employees.joining_date <=', $end)
+            ->groupStart()
+                ->where('employees.exit_date', null)
+                ->orWhere('employees.exit_date >=', $start)
+            ->groupEnd()
+            ->groupStart()
+                ->where('employees.employment_status', self::STATUS_ACTIVE)
+                ->orWhere('employees.exit_date IS NOT NULL', null, false)
+            ->groupEnd()
+            ->orderBy('employees.employee_code', 'ASC')
+            ->findAll();
+    }
 }

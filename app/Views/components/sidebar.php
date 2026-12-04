@@ -27,7 +27,8 @@ $people = [
 $payroll = [
     ['label' => 'Salary structures', 'icon' => 'bi-cash-coin', 'path' => 'salary-structures', 'permission' => 'salary.view', 'phase' => null],
     ['label' => 'Salary components', 'icon' => 'bi-cash-stack', 'path' => 'salary-components', 'permission' => 'salary.view', 'phase' => null],
-    ['label' => 'Payroll', 'icon' => 'bi-calculator', 'path' => 'payroll', 'permission' => 'payroll.view', 'phase' => 'Phase 5'],
+    ['label' => 'Payroll periods', 'icon' => 'bi-calendar3', 'path' => 'payroll/periods', 'permission' => 'payroll.view', 'phase' => null],
+    ['label' => 'Payroll runs', 'icon' => 'bi-calculator', 'path' => 'payroll/runs', 'permission' => 'payroll.view', 'phase' => null],
     ['label' => 'Payslips', 'icon' => 'bi-file-earmark-text', 'path' => 'payslips', 'permission' => 'payslip.view', 'phase' => 'Phase 7'],
     ['label' => 'Reports', 'icon' => 'bi-bar-chart', 'path' => 'reports', 'permission' => 'reports.view', 'phase' => 'Phase 7'],
 ];
@@ -105,7 +106,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 4</span>
-        <span>Leave workflow</span>
+        <span class="badge rounded-pill text-bg-light">Phase 5</span>
+        <span>Payroll engine</span>
     </div>
 </aside>

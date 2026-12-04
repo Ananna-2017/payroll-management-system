@@ -70,6 +70,19 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('leave-types/(:num)/activate', 'Leave\LeaveTypeController::activate/$1', ['filter' => 'permission:reference.manage']);
     $routes->post('leave-types/(:num)/deactivate', 'Leave\LeaveTypeController::deactivate/$1', ['filter' => 'permission:reference.manage']);
 
+    // Payroll periods and runs.
+    $routes->get('payroll', 'Payroll\PayrollPeriodController::index', ['filter' => 'permission:payroll.view']);
+    $routes->get('payroll/periods', 'Payroll\PayrollPeriodController::index', ['filter' => 'permission:payroll.view']);
+    $routes->post('payroll/periods', 'Payroll\PayrollPeriodController::store', ['filter' => 'permission:payroll.create']);
+    $routes->get('payroll/runs', 'Payroll\PayrollRunController::index', ['filter' => 'permission:payroll.view']);
+    $routes->post('payroll/runs/create', 'Payroll\PayrollRunController::store', ['filter' => 'permission:payroll.create']);
+    $routes->get('payroll/runs/(:num)', 'Payroll\PayrollRunController::show/$1', ['filter' => 'permission:payroll.view']);
+    $routes->post('payroll/runs/(:num)/calculate', 'Payroll\PayrollRunController::calculate/$1', ['filter' => 'permission:payroll.calculate']);
+    $routes->post('payroll/runs/(:num)/mark-reviewed', 'Payroll\PayrollRunController::markReviewed/$1', ['filter' => 'permission:payroll.review']);
+    $routes->post('payroll/runs/(:num)/finalize', 'Payroll\PayrollRunController::finalize/$1', ['filter' => 'permission:payroll.finalize']);
+    $routes->post('payroll/runs/(:num)/publish', 'Payroll\PayrollRunController::publish/$1', ['filter' => 'permission:payroll.publish']);
+    $routes->post('payroll/runs/(:num)/reverse', 'Payroll\PayrollRunController::reverse/$1', ['filter' => 'permission:payroll.reverse']);
+
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
     $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);

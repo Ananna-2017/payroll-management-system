@@ -104,4 +104,31 @@ class SalaryStructureModel extends Model
             ->orderBy('employee_id', 'ASC')
             ->findAll();
     }
+
+    /**
+     * Structures in force during a payroll period, including superseded
+     * history. Drafts are excluded because they are not approved terms.
+     *
+     * @param list<int> $employeeIds
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function effectiveForPeriod(string $start, string $end, array $employeeIds): array
+    {
+        if ($employeeIds === []) {
+            return [];
+        }
+
+        return $this->whereIn('employee_id', $employeeIds)
+            ->whereIn('status', [self::STATUS_ACTIVE, self::STATUS_SUPERSEDED])
+            ->where('effective_from <=', $end)
+            ->groupStart()
+                ->where('effective_to', null)
+                ->orWhere('effective_to >=', $start)
+            ->groupEnd()
+            ->orderBy('employee_id', 'ASC')
+            ->orderBy('effective_from', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+    }
 }

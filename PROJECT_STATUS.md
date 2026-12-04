@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-04
-**Current phase:** Phase 4 — Leave workflow
-**Phase state:** Complete, awaiting review gate for Phase 5
+**Current phase:** Phase 5 — Payroll calculation and finalization
+**Phase state:** Complete, awaiting review gate for Phase 6
 
 ---
 
@@ -115,7 +115,38 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `composer test` — **93 tests, 555 assertions, OK** |
 | HTTP smoke test | Met | Authenticated dashboard, leave list, create, balances, leave types, employee detail and attendance requests return 200 with expected headings |
 
-Phase gate reached. No Phase 5 feature code has been written.
+Phase gate reached. Phase 5 builds on this implementation.
+
+---
+
+## Phase 5 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** comprehensive unit tests and payroll workflow feature tests. Do not
+> proceed to PDF/report polish until calculation correctness is reviewed.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Payroll periods | Met | Create/list periods with inclusive start/end dates, attendance cutoff, unique code, overlap prevention, open/closed status and audit event |
+| Payroll runs | Met | Draft → calculated → reviewed → finalized → published → reversed lifecycle, unique run numbers per period, duplicate-run prevention and audit events |
+| Payroll items and lines | Met | Per-employee snapshots with attendance/paid/unpaid days, basic/gross/deductions/tax/net amounts, identity snapshots and immutable calculation lines |
+| Salary component calculation | Met | Reuses decimal-safe `SalaryCalculator` for fixed and percentage earnings/deductions, prorates by employment days and stores component-level detail |
+| Attendance deductions | Met | Absent, half-day, unpaid leave and approved-leave integration; holiday/weekly-off precedence; deductions at the daily gross rate with duplicate-count prevention |
+| Proration policy | Met | `calendar_days` policy; joining/exit dates clip eligible days; recurring components prorate by eligible/period days; unsupported policies are rejected |
+| Attendance cutoff | Met | Attendance and approved leave are inspected only through the period cutoff; later days remain paid for a future adjustment run |
+| Review warnings | Met | Run- and item-level warnings for missing attendance, missing salary structure, leave without attendance/record, calculation errors and negative net salary |
+| Review/finalize flow | Met | Calculation resets review state; only reviewed runs with items can finalize after explicit confirmation; finalization closes the period |
+| Snapshot immutability | Met | Finalized/published/reversed runs reject recalculation; live employee and structure edits do not change stored item or line values |
+| Permissions on every action | Met | `payroll.view/create/calculate/review/finalize/publish/reverse` route filters; HR and payroll-officer role tests pass |
+| Audit logging | Met | `payroll_period.created`, `payroll_run.created/calculated/reviewed/finalized/published/reversed` with actor and before/after payloads |
+| Unit tests | Met | `tests/unit/PayrollCalculatorTest.php` covers full month, joining/exit proration, absence, half days, holidays, weekly off, paid/unpaid leave, cutoff, missing attendance, components, negative net and unsupported policy |
+| Workflow feature tests | Met | `tests/feature/PayrollTest.php` covers guest/role denial, HR preparation without finalization, full calculation/review/finalize/publish/reverse flow, snapshots, validation, duplicates, warnings, unpaid leave and permissions |
+| Test suite | Met | `composer test` — **115 tests, 750 assertions, OK** |
+| HTTP smoke test | Met | Authenticated dashboard, payroll periods and payroll runs return 200 with expected headings |
+
+Phase gate reached. Tax rules, payslips and reports remain untouched for Phase 6
+and Phase 7.
 
 ---
 
@@ -504,6 +535,86 @@ Result: **93 tests, 555 assertions — OK** (`composer test`).
 
 ---
 
+## Delivered in Phase 5
+
+### Models
+
+- `PayrollPeriodModel` — open/closed status, search with run counts and latest
+  run, code uniqueness and period-overlap checks.
+- `PayrollRunModel` — lifecycle constants and labels, locked-status list,
+  period joins, duplicate-run lookup, filtered search and aggregate totals.
+- `PayrollItemModel` — per-run employee snapshots, filtered pagination,
+  department list and recalculation cleanup.
+- `PayrollItemLineModel` — immutable line types, ordering and grouped line
+  lookups by item.
+
+### Services
+
+- `App\Services\Payroll\PayrollCalculator`
+  - deterministic integer-paisa arithmetic for basic salary and fixed or
+    percentage components
+  - prorates earnings and recurring deductions by eligible/period days
+  - applies the calendar-day attendance policy up to the cutoff date
+  - deducts absent, half-day and unpaid-leave days once at the daily gross rate
+  - lets holiday and weekly-off attendance take precedence over leave
+  - treats missing attendance as paid and raises review warnings
+  - emits per-line calculation details for audit and UI breakdowns
+  - leaves income tax at zero until Phase 6
+- `App\Services\Payroll\PayrollService`
+  - creates periods with date, cutoff, overlap and duplicate-code validation
+  - creates one active run per period and prevents duplicates
+  - calculates draft/calculated/reviewed runs in a transaction, replacing
+    items and lines atomically and writing run-level warnings
+  - requires calculated items and review before finalization
+  - finalizes only after explicit confirmation, locks the run and closes the
+    period
+  - publishes finalized runs and reverses them with a reason, reopening the
+    period while retaining the locked snapshot for audit
+  - audits every lifecycle action with actor and before/after context
+- `LeaveService::approvedDailyMapForPeriod()` exposes approved paid/unpaid leave
+  day by day for payroll without a second source of truth.
+
+### Controllers and routes
+
+- `Payroll\PayrollPeriodController` — list, search/status filter and create.
+- `Payroll\PayrollRunController` — list, detail, calculate, mark reviewed,
+  finalize, publish and reverse.
+- Routes use `permission:payroll.view` for reads, `payroll.create` for periods
+  and runs, and separate `payroll.calculate`, `payroll.review`,
+  `payroll.finalize`, `payroll.publish` and `payroll.reverse` permissions.
+  No auto-routing dependency.
+
+### UI
+
+- Payroll periods page with create form, status/search filters, run counts and
+  a direct create-run action for open periods.
+- Payroll runs page with search, status/period filters, employee counts and
+  gross/deduction/net totals.
+- Run detail page with summary cards, warning review, workflow actions,
+  confirmation and reversal modals, employee search/department filter,
+  pagination and expandable line-level calculation details.
+- Locked-run banner and honest unavailable-action state when the role or run
+  state offers no workflow action.
+- Live Phase 5 sidebar links for payroll periods and runs, dashboard latest-run
+  and phase status, and updated roadmap copy.
+
+### Tests
+
+`tests/unit/PayrollCalculatorTest.php` covers full-month pay, joining/exit
+proration, absence, half days, holiday and weekly-off handling, paid/unpaid
+leave with and without attendance, cutoff behaviour, missing attendance,
+recurring components, negative net salary and unsupported policies.
+
+`tests/feature/PayrollTest.php` covers guest and employee-role denial, HR
+preparation with finalization refusal, the complete calculate/review/finalize/
+publish/reverse workflow, required confirmation, locked-snapshot stability,
+period and run validation, duplicate prevention, missing-structure warnings,
+approved unpaid-leave integration and payroll-officer reverse denial.
+
+Result: **115 tests, 750 assertions — OK** (`composer test`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -525,14 +636,15 @@ Result: **93 tests, 555 assertions — OK** (`composer test`).
    predate the source code, plus six salary components and four active salary
    structures. They are now editable/viewable through the Phase 1 and Phase 2
    screens; the seeders intentionally do not create or overwrite them.
-7. **Salary calculations are previews only.** The `SalaryCalculator` and the
-   editor preview are the single source of truth for Phase 2 totals, but no
-   payroll run exists yet. Payroll snapshots, proration, attendance
-   deductions and tax rules arrive in later phases.
+7. **Salary calculations now feed payroll, but tax is not calculated.** The
+   `SalaryCalculator` remains the single source of truth for component totals;
+   `PayrollCalculator` adds proration and attendance deductions. Income tax is
+   always `0.00` until Phase 6 adds reviewed, configurable rules.
 8. **No PDF/export library yet** — intentionally deferred to Phase 7.
-9. **Attendance and leave are not yet consumed by payroll.** Phase 4 exposes
-   approved paid/unpaid leave summaries, but no payroll run reads attendance
-   or leave yet; that integration belongs to Phase 5.
+9. **Payroll consumes attendance and approved leave.** Absent, half-day and
+   unpaid-leave days are deducted once; holiday and weekly-off attendance take
+   precedence. Days with no attendance record are treated as paid and surfaced
+   as review warnings rather than silently deducted.
 10. **Missing-day checks assume every elapsed calendar day needs a record.**
     Weekends and public holidays are not auto-exempt; HR records `weekly_off`
     or `holiday` explicitly. The monthly grid footer states this.
@@ -546,7 +658,20 @@ Result: **93 tests, 555 assertions — OK** (`composer test`).
     year.
 13. **Leave requests are full-day only.** There is no half-day or hourly
     leave, and approval does not change payroll data by itself; it only
-    projects leave into attendance and feeds the approved-summary query.
+    projects leave into attendance and feeds payroll's approved-day map.
+14. **Tax rules are deliberately absent.** No legal Bangladesh tax thresholds,
+    slabs or rebates are configured or hard-coded in Phase 5. Run totals show
+    zero income tax until the Phase 6 rule sets are implemented and reviewed.
+15. **Adjustment runs are not implemented.** Reversing a finalized or published
+    run retains its snapshot, reopens the period and allows a new run. There is
+    no partial adjustment or supplementary-run workflow yet.
+16. **Finalization is a hard lock.** Only a user with `payroll.reverse` can
+    reverse it, and the reversal reason is mandatory and audited. Editing a
+    finalized snapshot directly in the database is outside the application
+    boundary and should be prevented by database controls in deployment.
+17. **Payroll attendance is cutoff-based.** Attendance after the period cutoff
+    is ignored and the day remains paid in this run; a later adjustment run is
+    required to reflect it.
 
 ---
 
@@ -661,15 +786,44 @@ Then confirm the Phase 4 screens:
 - an employee-role account with no `users.employee_id` sees no other employee's
   leave and receives an honest message instead of a form.
 
+Then confirm the Phase 5 screens:
+
+- `/payroll/periods` creates a period with a unique code, inclusive dates and
+  an attendance cutoff inside the period; reversed dates, cutoff outside the
+  period, duplicate codes and overlapping periods are rejected;
+- an open period offers "Create run"; creating a second non-reversed run for
+  the same period is refused with an explanatory error;
+- `/payroll/runs/{id}` calculates a draft run, showing employee snapshots,
+  gross/deduction/tax/net totals and review warnings; missing attendance and
+  employees without an effective salary structure are called out honestly;
+- expandable line details show basic, component, recurring-deduction and
+  attendance-deduction amounts with calculation context;
+- calculating a draft produces one item and line set per eligible employee;
+  recalculating before finalization replaces them atomically and clears the
+  review state;
+- "Mark reviewed" is available only on calculated runs with items; finalizing
+  a reviewed run requires the confirmation checkbox; finalization locks the
+  items, closes the period and writes `payroll_run.finalized`;
+- recalculating a finalized or published run is refused and the stored amounts
+  do not change after editing the employee name or salary structure;
+- publishing a finalized run writes `payroll_run.published`; reversing it
+  requires a 5–500 character reason, writes `payroll_run.reversed`, keeps the
+  snapshot and reopens the period;
+- `hr` (`Hr@12345678`) can create, calculate and review but gets 403 for
+  finalize; `payroll` (`Payroll@123456`) can finalize and publish but gets 403
+  for reverse; an employee-role account gets 403 on payroll routes;
+- run totals show income tax as `0.00` with the explicit "not configured in
+  this phase" note — no tax rule is invented.
+
 ---
 
 ## Next phase
 
-**Phase 5 — Payroll engine.** Entry criteria:
+**Phase 6 — Bangladesh tax rules.** Entry criteria:
 
-- Phase 4 reviewed and accepted.
-- Payroll periods and runs.
-- Attendance and approved leave inputs.
-- Salary structure snapshots and proration.
+- Phase 5 reviewed and accepted, with calculation correctness confirmed.
+- Configurable tax rule sets, versions and slabs.
+- Exemption/rebate and threshold/boundary tests.
+- No hard-coded legal tax values without qualified review.
 
-No Phase 5 work starts until this gate is approved.
+No Phase 6 work starts until this gate is approved.

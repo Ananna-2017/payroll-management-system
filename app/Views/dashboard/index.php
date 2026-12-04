@@ -25,7 +25,7 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             </a>
         <?php endif; ?>
         <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
-            <i class="bi bi-check2-circle me-1"></i>Phase 4 leave live
+            <i class="bi bi-check2-circle me-1"></i>Phase 5 payroll engine live
         </span>
     </div>
 </div>
@@ -81,9 +81,11 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                     <?= esc($currentPeriod['period_code'] ?? 'None') ?>
                 </div>
                 <div class="stat-meta">
-                    <?= $currentPeriod
-                        ? esc(app_date($currentPeriod['period_start']) . ' – ' . app_date($currentPeriod['period_end']))
-                        : 'Create one in Phase 5' ?>
+                    <?php if ($currentPeriod): ?>
+                        <?= esc(app_date($currentPeriod['period_start']) . ' - ' . app_date($currentPeriod['period_end'])) ?>
+                    <?php else: ?>
+                        Create one in Payroll periods
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -101,13 +103,13 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                     <div class="empty-state">
                         <i class="bi bi-inbox"></i>
                         <p class="mb-1 fw-semibold">No payroll runs yet</p>
-                        <p class="text-muted small mb-0">Payroll processing arrives in Phase 5.</p>
+                        <p class="text-muted small mb-0">Create a payroll period, then calculate a run.</p>
                     </div>
                 <?php else: ?>
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
                             <div class="h5 mb-1">
-                                <?= esc($latestRun['period_code']) ?>
+                                <a href="<?= site_url('payroll/runs/' . $latestRun['id']) ?>"><?= esc($latestRun['period_code']) ?></a>
                                 <span class="text-muted">· run #<?= esc((string) $latestRun['run_number']) ?></span>
                             </div>
                             <div class="text-muted small">
@@ -115,9 +117,14 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                                 <?= $latestRun['finalized_at'] ? '· finalized ' . esc(app_datetime($latestRun['finalized_at'])) : '' ?>
                             </div>
                         </div>
-                        <span class="badge status-<?= esc((string) $latestRun['status'], 'attr') ?>">
-                            <?= esc(ucfirst((string) $latestRun['status'])) ?>
-                        </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge status-<?= esc((string) $latestRun['status'], 'attr') ?>">
+                                <?= esc(ucfirst((string) $latestRun['status'])) ?>
+                            </span>
+                            <a class="btn btn-sm btn-outline-secondary" href="<?= site_url('payroll/runs/' . $latestRun['id']) ?>">
+                                Open
+                            </a>
+                        </div>
                     </div>
                 <?php endif; ?>
             </div>
@@ -151,14 +158,19 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 3</strong><span>Attendance &amp; CSV import</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 4</strong><span>Leave workflow &amp; balances</span></div>
+                        <span class="badge text-bg-success">Complete</span>
+                    </li>
+                    <li class="current">
+                        <span class="roadmap-dot"></span>
+                        <div><strong>Phase 5</strong><span>Payroll calculation &amp; finalization</span></div>
                         <span class="badge text-bg-primary">Current</span>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
-                        <div><strong>Phase 5–7</strong><span>Payroll, tax, payslips &amp; reports</span></div>
+                        <div><strong>Phase 6–7</strong><span>Tax rules, payslips &amp; reports</span></div>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
@@ -177,16 +189,16 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
     <div class="card-body">
         <div class="row g-3 small">
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Leave requests with overlap validation</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Approve, reject and cancel workflow</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Payroll periods with attendance cutoff</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Salary and attendance-based deductions</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Approval writes leave days into attendance</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Holiday and weekly-off days are preserved</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Review warnings and finalization gate</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Immutable payroll item snapshots</div>
             </div>
             <div class="col-md-4">
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Derived paid/unpaid leave balances</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Payroll-ready unpaid leave summary</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Finalized runs locked and audited</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Tax remains unconfigured until Phase 6</div>
             </div>
         </div>
     </div>

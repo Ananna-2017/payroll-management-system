@@ -623,6 +623,45 @@ final class LeaveService
     }
 
     /**
+     * Approved leave days keyed by employee and date for payroll calculation.
+     *
+     * A leave record is the source of truth for a leave day. Returning a
+     * day map lets payroll deduct unpaid leave exactly once even when the
+     * attendance projection is missing or still shows an older status.
+     *
+     * @param list<int> $employeeIds
+     *
+     * @return array<int, array<string, array{is_paid: bool, name: string}>>
+     */
+    public function approvedDailyMapForPeriod(string $start, string $end, array $employeeIds = []): array
+    {
+        $records = $this->records->approvedOverlapping($start, $end, $employeeIds);
+        $map     = [];
+
+        foreach ($records as $record) {
+            $overlapStart = max($start, (string) $record['start_date']);
+            $overlapEnd   = min($end, (string) $record['end_date']);
+
+            if ($overlapStart > $overlapEnd) {
+                continue;
+            }
+
+            $employeeId = (int) $record['employee_id'];
+            $isPaid     = (int) $record['is_paid'] === 1;
+            $name       = (string) ($record['leave_type_name'] ?? 'Leave');
+
+            foreach ($this->datesBetween($overlapStart, $overlapEnd) as $date) {
+                $map[$employeeId][$date] = [
+                    'is_paid' => $isPaid,
+                    'name'    => $name,
+                ];
+            }
+        }
+
+        return $map;
+    }
+
+    /**
      * @param array<string, mixed> $input
      *
      * @return array{ok: bool, id: int|null, errors: array<string, string>}
