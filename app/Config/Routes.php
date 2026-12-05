@@ -108,6 +108,11 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('tax/rule-sets/(:num)/archive', 'Tax\TaxRuleSetController::archive/$1', ['filter' => 'permission:tax.configure']);
     $routes->post('tax/rule-sets/(:num)/delete', 'Tax\TaxRuleSetController::delete/$1', ['filter' => 'permission:tax.configure']);
 
+    // Administration: company profile and read-only audit trail.
+    $routes->get('company-settings', 'Administration\CompanySettingsController::index', ['filter' => 'permission:settings.manage']);
+    $routes->post('company-settings', 'Administration\CompanySettingsController::update', ['filter' => 'permission:settings.manage']);
+    $routes->get('audit-logs', 'Administration\AuditLogController::index', ['filter' => 'permission:audit.view']);
+
     // Reference data.
     $routes->get('departments', 'Reference\DepartmentController::index', ['filter' => 'permission:reference.manage']);
     $routes->post('departments', 'Reference\DepartmentController::store', ['filter' => 'permission:reference.manage']);

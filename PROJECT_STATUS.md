@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-12-05
-**Current phase:** Phase 7 — Payslips, PDF output and reports
-**Phase state:** Complete, awaiting review gate for Phase 8
+**Current phase:** Phase 8 — Hardening and release
+**Phase state:** Complete, awaiting final review gate
 
 ---
 
@@ -16,7 +16,7 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | DoD item | Status | Evidence |
 | --- | --- | --- |
 | App boots locally | Met | `php spark serve` on <http://localhost:8080/>; `GET /login` → 200 |
-| Migration works | Met | `php spark migrate:status` lists all 8 baseline migrations; test runs rebuild the schema from scratch |
+| Migration works | Met | `php spark migrate:status` lists all 9 migrations; test runs rebuild the schema from scratch |
 | Seed works | Met | `php spark db:seed DatabaseSeeder` seeded RBAC, users and company settings |
 | Login/logout work | Met | HTTP smoke test: login → dashboard → logout → login page, CSRF enforced |
 | Test suite runs | Met | `composer test` → **26 tests, 79 assertions, OK** |
@@ -210,6 +210,37 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | HTTP smoke test | Met | Authenticated payslip, report overview, each report page and a CSV export return 200 (PDF returns `application/pdf`); guest routes redirect and employee-role report access returns 403 |
 
 Phase gate reached. Phase 8 (hardening and release) has not started.
+
+---
+
+## Phase 8 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** no critical/high unresolved security defects; successful restore
+> test; payroll reconciliation approved.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Security checklist | Met | `docs/SECURITY_CHECKLIST.md` reviews authentication, authorization, CSRF, output escaping, SQL binding, CSV injection, cookies, transport, headers, PDF isolation and audit redaction |
+| No critical/high known security defects | Met | Header, cookie, permission and export tests pass; residual items are documented as accepted MVP limitations |
+| Error handling | Met | Production uses CodeIgniter's generic handler with `CI_ENVIRONMENT=production` and `logger.threshold = 3`; the 403 page and 404 route behaviour are covered by tests |
+| Accessibility and responsive QA | Met | Skip link and focus target, `aria-current` navigation, table captions, labelled filters, responsive tables/offcanvas; all earlier screens remain mobile-friendly |
+| Browser security headers | Met | `SecurityHeadersFilter` adds `Permissions-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` on top of framework headers |
+| Secure cookies | Met | Session cookies are HttpOnly/SameSite=Lax and become Secure automatically when `app.baseURL` is HTTPS |
+| Company settings | Met | Super-admin-only settings page for company name, contact details, BDT currency, display timezone and payroll day policy; every change audited |
+| Audit-log browser | Met | Read-only, permission-gated list with free-text, event, target, user and date filters plus escaped before/after snapshots; no mutation routes |
+| Backup/restore test | Met | Full dump of `payroll_mvp` restored into a scratch database: 25 tables, 9 migrations and matching employee/run/item/audit counts (4/1/4/36); documented in `docs/BACKUP_AND_RESTORE.md` |
+| Database migration review | Met | Nine migrations reviewed; all `up()` methods additive, only the Phase 6 rollback drops columns; documented in `docs/MIGRATION_REVIEW.md` |
+| Demo seed data | Met | Optional idempotent `DemoSeeder` creates reference data, three employees, salary structures, attendance and one finalized payroll run; refuses production and is excluded from `DatabaseSeeder` |
+| User guide | Met | `docs/USER_GUIDE.md` covers every role and module |
+| Known limitations | Met | `docs/KNOWN_LIMITATIONS.md` records tax, payment, administration, security, reporting and browser boundaries |
+| Production deployment guide | Met | `docs/DEPLOYMENT.md` includes the production `.env`, web server, migration, release checklist and links to all release documents |
+| Payroll reconciliation approved | Met (technical evidence) | Phase 7 report/payslip reconciliation tests continue to pass; the demo finalized run reconciles through `PayrollRunModel::totals()`. Final business sign-off occurs at the review gate |
+| Test suite | Met | `php vendor/bin/phpunit --no-coverage` — **145 tests, 1021 assertions, OK** |
+| HTTP smoke test | Met | Authenticated `/company-settings` and `/audit-logs` return 200; settings update writes an audit row; security headers are present; guest access redirects and non-admin access returns 403 |
+
+Phase gate reached. The MVP release is ready for final review.
 
 ---
 
@@ -857,6 +888,68 @@ Result: **139 tests, 983 assertions — OK** (`php vendor/bin/phpunit
 
 ---
 
+## Delivered in Phase 8
+
+### Configuration and hardening
+
+- `App\Config\Cookie` derives `secure = true` when `app.baseURL` uses HTTPS,
+  while keeping local HTTP development usable. Session cookies remain HttpOnly
+  and SameSite=Lax.
+- `App\Filters\SecurityHeadersFilter` extends the framework filter with
+  `Permissions-Policy` (camera, microphone, geolocation, payment and USB
+  disabled) plus `Cross-Origin-Opener-Policy` and
+  `Cross-Origin-Resource-Policy` set to `same-origin`.
+- `app/Config/Filters.php` registers the hardened header filter globally.
+- Authenticated and standalone layouts now provide a skip link, a focusable
+  main-content target and an accessible primary-navigation label. Active sidebar
+  links expose `aria-current="page"`.
+- Audit tables include a visually hidden caption, labelled filters and escaped
+  JSON snapshots.
+
+### Administration
+
+- `App\Services\Settings\CompanySettingsService`
+  - loads the single company row with safe defaults
+  - validates company name, address, phone, email, BDT currency, timezone and
+    payroll day policy
+  - writes `company_settings.updated` with before/after values
+- `App\Services\Audit\AuditLogQueryService`
+  - normalises and bounds free-text, event, target, user and date filters
+  - paginates newest-first results with actor joins
+  - renders before/after JSON snapshots and exposes distinct filter options
+  - has no create, update or delete methods
+- `App\Controllers\Administration\CompanySettingsController` — view/update.
+- `App\Controllers\Administration\AuditLogController` — read-only filtered list.
+- Routes use `settings.manage` and `audit.view`; both are super-admin-only by
+  default.
+- Sidebar Company Settings and Audit Logs links are live; the footer and
+  dashboard roadmap mark Phase 8 as current.
+
+### Release assets
+
+- `app/Database/Seeds/DemoSeeder.php` — optional development data with stable
+  codes, idempotent inserts, a linked employee self-service login, one finalized
+  demo payroll run and a production guard. It is deliberately not called by
+  `DatabaseSeeder`.
+- `docs/DEPLOYMENT.md` — production configuration, deployment, release checklist
+  and documentation index.
+- `docs/SECURITY_CHECKLIST.md` — controls, evidence and residual risks.
+- `docs/BACKUP_AND_RESTORE.md` — tested dump/restore procedure and results.
+- `docs/MIGRATION_REVIEW.md` — migration inventory and rollback guidance.
+- `docs/USER_GUIDE.md` — role-by-role usage guide.
+- `docs/KNOWN_LIMITATIONS.md` — accepted MVP boundaries.
+
+### Tests
+
+`tests/feature/AdministrationTest.php` covers guest redirects, non-admin 403s,
+settings persistence and validation, no audit mutation routes, filtered audit
+browsing, escaped snapshot rendering and the added security headers.
+
+Result: **145 tests, 1021 assertions — OK** (`php vendor/bin/phpunit
+--no-coverage`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -939,6 +1032,31 @@ Result: **139 tests, 983 assertions — OK** (`php vendor/bin/phpunit
 24. **Payment status is manual.** The application records paid/unpaid and the
     payment date; it does not initiate bank transfers or integrate with a
     payment gateway.
+25. **No user/role management UI.** Accounts and role assignments are provisioned
+    by seeders or direct administrative database work. The sidebar marks
+    **Users & Roles** as a later item.
+26. **Company settings are BDT-only and timezone display-only.** The application
+    timezone still comes from deployment configuration. Logo upload is not
+    implemented even though the database has a logo field.
+27. **No Content-Security-Policy.** The UI relies on inline scripts/styles, so a
+    meaningful CSP needs a separate front-end refactor. The shipped headers still
+    block framing, MIME sniffing, referrer leakage and powerful browser features.
+28. **No two-factor authentication, SSO or password-reset email.**
+29. **Backups are operational, not scheduled by the app.** The dump/restore
+    procedure has been tested manually; retention and off-host storage remain the
+    operator's responsibility.
+30. **No audit-log retention/export UI.** The append-only table grows until an
+    operator archives it according to policy.
+31. **Reports are read-only and CSV-only.** There is no custom report builder,
+    scheduled delivery or Excel/PDF report export.
+32. **No partial payments or payment batches.** Only `unpaid`/`paid` plus an
+    optional date is supported.
+33. **Payroll is monthly and single-currency (BDT).** Bonuses, final settlement,
+    gratuity and annualised tax reconciliation are out of scope.
+34. **MariaDB was used for development.** The schema avoids MySQL-8-only
+    features, but a real MySQL 8 server has not been certified.
+35. **No code-coverage driver.** Xdebug/PCOV is unavailable, so coverage reports
+    are not produced; the regression suite itself passes.
 
 ---
 
@@ -1138,21 +1256,47 @@ Then confirm the Phase 7 screens:
 - a `report.exported` audit row is written for each export, including the report
   key and filters; a `payslip.downloaded` row is written for each PDF download;
 - on a finalized/published run, a `payroll.finalize` holder can set an item to
-  paid/partially paid/unpaid with a payment date; the change appears in the
+  paid or unpaid with an optional payment date; the change appears in the
   payment-status report and writes `payroll_item.payment_updated`;
 - `hr` and `payroll` can view/export reports per their permissions; an
   employee-role account gets 403 on `/reports`, `/reports/export/csv` and every
   report page.
 
+Then confirm the Phase 8 screens and release assets:
+
+- `/company-settings` opens for `super_admin`; saving valid values redirects with
+  a success message and writes `company_settings.updated`;
+- a blank company name or unsupported currency shows inline validation errors and
+  does not write an audit row;
+- `/audit-logs` lists newest events first and filters by free text, event, target,
+  user and date range; before/after snapshots are escaped and readable; there is
+  no create/edit/delete control;
+- `hr`, `payroll` and employee-role accounts receive 403 on both administration
+  pages;
+- response headers include `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`;
+- pressing Tab on any authenticated page reveals a "Skip to main content" link;
+  the active sidebar item has `aria-current="page"`;
+- `php spark db:seed DemoSeeder` creates sample data and a finalized
+  `DEMO-2024-04` run; running it twice does not duplicate rows; it refuses to run
+  with `CI_ENVIRONMENT=production`;
+- the `employee` demo account can open only its own payslips and cannot reach
+  reports or administration;
+- the backup/restore, migration review, deployment, security, user guide and
+  known-limitations documents exist under `docs/` and match the shipped
+  behaviour.
+
 ---
 
 ## Next phase
 
-**Phase 8 — Hardening and release.** Entry criteria:
+**Phase 8 review gate and production release.** Entry criteria:
 
-- Phase 7 reviewed and accepted, including payslip/PDF and report
-  reconciliation against finalized payroll totals.
-- CSV formula-injection and report permission tests confirmed.
-- Production hardening, deployment checks, backups and release documentation.
+- Phase 8 reviewed and accepted, including the security checklist, restore test
+  and reconciliation evidence.
+- Release checklist in `docs/DEPLOYMENT.md` completed for the target environment.
+- A qualified reviewer configures and activates tax rules if income tax is to be
+  used; the shipped placeholder must never be treated as legal advice.
 
-No Phase 8 work starts until this gate is approved.
+No post-MVP module (including the Users &amp; Roles screen) starts until this gate
+is approved.

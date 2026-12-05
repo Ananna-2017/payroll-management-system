@@ -5,16 +5,17 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 7 - Payslips, PDF output and reports complete.**
+> **Current status: Phase 8 - Hardening and release complete.**
 > Authentication, roles, audit logging, departments, designations, employee
 > management, salary components, effective-dated salary structures, daily and
 > monthly attendance, attendance CSV import/export, leave requests with an
 > approval workflow and derived balances, payroll periods/runs with
 > calculation, review, finalization, publish and reversal, versioned,
 > reviewer-approved tax rule sets with snapshots and audited overrides, PDF
-> payslips from finalized snapshots, and payroll/operational reports with
-> audited CSV export are implemented. No legal Bangladesh tax values are
-> shipped. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+> payslips from finalized snapshots, payroll/operational reports with audited
+> CSV export, company settings, and a read-only audit-log browser are
+> implemented. No legal Bangladesh tax values are shipped. See
+> [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Requirements
 
@@ -84,7 +85,26 @@ server-side validation and authorization on every action.
    URLs work.
 
 For production setup, hardening, backups and rollback, see
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The release documentation set also
+includes the [security checklist](docs/SECURITY_CHECKLIST.md),
+[backup and restore test](docs/BACKUP_AND_RESTORE.md),
+[migration review](docs/MIGRATION_REVIEW.md),
+[user guide](docs/USER_GUIDE.md) and
+[known limitations](docs/KNOWN_LIMITATIONS.md).
+
+### Optional demo data
+
+Baseline seeding creates users, roles, company settings, leave types and the
+inactive tax placeholder only. To populate a development database with sample
+departments, employees, salary structures, attendance and one finalized payroll
+run:
+
+```bash
+php spark db:seed DemoSeeder
+```
+
+This is idempotent, opt-in and refuses to run in production. It also creates an
+`employee` self-service login linked to `DEMO-001`.
 
 ## Demo accounts
 
@@ -96,6 +116,7 @@ Seeded in `development` and `testing` only. Passwords are hashed with
 | `admin` | `admin@payroll.local` | `Admin@123456` | Super Admin |
 | `hr` | `hr@payroll.local` | `Hr@12345678` | HR Manager |
 | `payroll` | `payroll@payroll.local` | `Payroll@123456` | Payroll Officer |
+| `employee` | `employee@payroll.local` | `Employee@123456` | Employee (only after `DemoSeeder`) |
 
 **Production:** the seeder skips all demo users and creates only the
 administrator, using `SEED_ADMIN_PASSWORD`. Set a strong value before the
@@ -227,6 +248,20 @@ Covered in Phase 7:
 - payslip view/download and report view/export permission checks for limited
   roles
 
+Covered in Phase 8:
+
+- company settings validation, persistence and `company_settings.updated` audit
+- settings/audit-log permission denial for non-administrators
+- read-only audit-log browsing with event, target, user, date and text filters
+- audit snapshot rendering with HTML escaping
+- no mutation routes for audit entries
+- global security headers (`X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`)
+- optional, idempotent demo seed data that refuses to run in production
+- full-suite regression coverage after hardening changes
+
+Current suite: **145 tests, 1021 assertions — OK** (`php vendor/bin/phpunit --no-coverage`).
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -235,10 +270,17 @@ Covered in Phase 7:
   when PHP's default algorithm changes.
 - Generic login failure message (never reveals whether an account exists).
 - CSRF protection enabled globally outside the `testing` environment.
-- `SecureHeaders` and `InvalidChars` filters applied globally.
+- `SecureHeaders` base headers plus `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`.
+- Session/CSRF cookies are `HttpOnly`, `SameSite=Lax`, and become `Secure`
+  automatically when `app.baseURL` uses HTTPS.
+- `InvalidChars` filter applied globally.
 - Server-side RBAC via the `permission:<code>` route filter and
   `AuthService::can()`; UI checks are cosmetic only.
-- Append-only audit log with automatic redaction of password/token fields.
+- Append-only audit log with automatic redaction of password/token fields and a
+  read-only audit browser.
+- No legal Bangladesh tax rates, thresholds or rebates are shipped; the tax
+  placeholder remains inactive until reviewed.
 
 ## Project structure
 
@@ -247,11 +289,12 @@ app/
   Config/          Routes, filters, services, security, app settings, pager
   Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees,
                    Reference, Salary, Attendance, Leave, Payroll, Tax,
-                   Payslip, Reports)
+                   Payslip, Reports, Administration)
   Database/
     Migrations/    Schema (RBAC, employees, salary, attendance, leave,
                    payroll, tax rules, tax snapshots)
-    Seeds/         RBAC, users, company settings, leave types, tax placeholder
+    Seeds/         RBAC, users, company settings, leave types, tax placeholder,
+                   optional DemoSeeder
   Filters/         AuthFilter, GuestFilter, PermissionFilter
   Helpers/         auth_helper.php, app_helper.php
   Models/          UserModel, AuditLogModel, CompanySettingModel,
@@ -262,7 +305,9 @@ app/
                    PayrollRunModel, PayrollItemModel, PayrollItemLineModel,
                    TaxRuleSetModel, TaxSlabModel, TaxExemptionModel
   Services/        Auth\AuthService, Audit\AuditLogService,
+                   Audit\AuditLogQueryService,
                    Employees\EmployeeService, Reference\ReferenceDataService,
+                   Settings\CompanySettingsService,
                    Salary\SalaryCalculator, Salary\SalaryComponentService,
                    Salary\SalaryStructureService,
                    Attendance\AttendanceService, Attendance\AttendanceCsvService,
@@ -271,7 +316,7 @@ app/
                    Payslip\PayslipService, Reports\ReportService
   Views/           Layouts, components, auth, dashboard, profile, employees,
                    reference, salary, attendance, leave, payroll, tax,
-                   payslips, reports, pager, errors
+                   payslips, reports, settings, audit, pager, errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -291,10 +336,11 @@ Prefer new migrations over editing applied ones.
 | 5 | Payroll engine | Complete |
 | 6 | Configurable Bangladesh tax rules | Complete |
 | 7 | Payslips, PDF and reports | Complete |
-| 8 | Hardening and release | Next |
+| 8 | Hardening and release | Complete |
 
 Navigation entries for unbuilt modules are shown as disabled
-`Soon` items, never as working links.
+`Soon` items, never as working links. The remaining post-MVP item is the
+Users &amp; Roles management screen.
 
 ## License
 

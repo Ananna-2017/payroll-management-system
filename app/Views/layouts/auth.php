@@ -17,7 +17,8 @@
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body class="auth-body">
-    <main class="auth-shell">
+    <a class="skip-link" href="#auth-content">Skip to main content</a>
+    <main class="auth-shell" id="auth-content" tabindex="-1">
         <?= $this->renderSection('content') ?>
     </main>
 

@@ -19,6 +19,7 @@ $user = $authUser ?? auth_user();
     <link rel="stylesheet" href="<?= base_url('assets/css/app.css') ?>">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="app-shell">
     <?= $this->include('components/sidebar') ?>
 
@@ -69,7 +70,7 @@ $user = $authUser ?? auth_user();
             </div>
         </header>
 
-        <main class="app-content">
+        <main class="app-content" id="main-content" tabindex="-1">
             <?= $this->include('components/flash') ?>
             <?= $this->renderSection('content') ?>
         </main>

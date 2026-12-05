@@ -25,7 +25,7 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             </a>
         <?php endif; ?>
         <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
-            <i class="bi bi-check2-circle me-1"></i>Phase 7 payslips &amp; reports live
+            <i class="bi bi-check2-circle me-1"></i>Phase 8 hardening &amp; release ready
         </span>
     </div>
 </div>
@@ -173,14 +173,15 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 6</strong><span>Configurable Bangladesh tax rules</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 7</strong><span>Payslips &amp; reports</span></div>
-                        <span class="badge text-bg-primary">Current</span>
+                        <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li>
+                    <li class="current">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 8</strong><span>Hardening &amp; release</span></div>
+                        <span class="badge text-bg-primary">Current</span>
                     </li>
                 </ul>
             </div>
@@ -208,6 +209,8 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> PDF payslips from finalized snapshots</div>
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Payroll, tax and payment reports with safe CSV export</div>
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Audited, reasoned tax overrides</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Company settings and a read-only audit browser</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Security headers, tested backup and restore, release docs</div>
             </div>
         </div>
     </div>

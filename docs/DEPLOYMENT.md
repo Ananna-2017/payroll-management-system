@@ -1,8 +1,8 @@
 # Deployment Guide
 
-Production deployment for the Payroll MVP. Phase 0 covers infrastructure,
-authentication and the baseline schema; later phases add payroll features that
-must be deployed with the same process.
+Production deployment for the Payroll MVP. All eight delivery phases are
+implemented; this guide covers infrastructure, authentication, migrations,
+release checks and operational recovery.
 
 ## 1. Server requirements
 
@@ -144,15 +144,23 @@ php spark migrate:status
 ## 6. Post-deployment checks
 
 - `https://payroll.example.com/login` loads over HTTPS with no mixed content.
-- Signing in issues a session cookie marked `Secure` and `HttpOnly`.
+- Signing in issues a session cookie marked `Secure` and `HttpOnly`. The app
+  derives `Secure` automatically when `app.baseURL` starts with `https://`; the
+  explicit `cookie.secure = true` above is still recommended.
+- Response headers include `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`.
 - A wrong password shows the generic error; repeated failures trigger the
   throttle.
 - `GET /dashboard` without a session redirects to `/login`.
 - A 403 page appears for a route the signed-in role cannot access.
 - `writable/logs/` receives application logs; no PHP warnings are emitted.
 - `writable/` is not reachable from the browser.
+- Company settings save successfully and appear in the audit log.
+- The audit log opens for `super_admin` and is denied to other roles.
+- A finalized payroll item produces a PDF payslip and a CSV report.
+- `php spark migrate:status` shows no pending migration.
 
-## 7. Backups
+## 7. Backups and restore
 
 Take a database dump before every deploy and on a schedule:
 
@@ -169,7 +177,8 @@ gunzip -c /backups/payroll_2026-12-03_0200.sql.gz | mysql -u payroll_app -p payr
 ```
 
 Back up `.env` and the encryption key separately; a database restore without
-the matching key cannot decrypt encrypted values.
+the matching key cannot decrypt encrypted values. The tested dump/restore
+procedure and results are in `docs/BACKUP_AND_RESTORE.md`.
 
 ## 8. Deploying later phases
 
@@ -196,3 +205,34 @@ verified safe against live data.
 - Alert on repeated `auth.login` failures and on 5xx responses.
 
 Never log passwords, session IDs, CSRF tokens or full payroll records.
+
+## 10. Release checklist
+
+Use this list before every production release:
+
+- [ ] Full database backup taken and restore verified in a scratch database.
+- [ ] `composer install --no-dev --optimize-autoloader` completed.
+- [ ] `php vendor/bin/phpunit --no-coverage` passes in CI.
+- [ ] PHP lint/static analysis passes for changed files.
+- [ ] `php spark migrate:status` shows no pending migration.
+- [ ] `CI_ENVIRONMENT=production`, HTTPS base URL and `forceGlobalSecureRequests`.
+- [ ] `cookie.secure = true`, `logger.threshold = 3`, debug toolbar off.
+- [ ] Administrator password set through `SEED_ADMIN_PASSWORD`, then removed.
+- [ ] Demo seed data absent; `DemoSeeder` never run in production.
+- [ ] Company settings reviewed and saved once by the administrator.
+- [ ] Tax rule sets reviewed and activated by an authorized reviewer. Placeholder
+      rules remain inactive.
+- [ ] Smoke test: login, employee list, payroll run, payslip PDF, one report and
+      one CSV export for each role.
+- [ ] Audit log contains the expected sign-in and smoke-test events.
+- [ ] Off-host backup retention and monitoring alerts confirmed.
+
+## 11. Documentation index
+
+- `docs/DEPLOYMENT.md` — this guide.
+- `docs/SECURITY_CHECKLIST.md` — reviewed controls and residual risks.
+- `docs/BACKUP_AND_RESTORE.md` — tested backup and restore procedure.
+- `docs/MIGRATION_REVIEW.md` — migration inventory and rollback guidance.
+- `docs/USER_GUIDE.md` — day-to-day usage for each role.
+- `docs/KNOWN_LIMITATIONS.md` — accepted MVP boundaries.
+

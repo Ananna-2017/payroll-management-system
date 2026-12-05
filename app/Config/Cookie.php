@@ -53,6 +53,10 @@ class Cookie extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * Cookie will only be set if a secure HTTPS connection exists.
+     *
+     * Defaults to true whenever the configured base URL uses HTTPS. This keeps
+     * local HTTP development usable while ensuring production deployments do
+     * not silently emit non-Secure session and CSRF cookies.
      */
     public bool $secure = false;
 
@@ -104,4 +108,15 @@ class Cookie extends BaseConfig
      * @see https://tools.ietf.org/html/rfc2616#section-2.2
      */
     public bool $raw = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $baseURL = strtolower((string) (env('app.baseURL') ?? ''));
+
+        if (str_starts_with($baseURL, 'https://')) {
+            $this->secure = true;
+        }
+    }
 }

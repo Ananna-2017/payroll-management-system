@@ -36,8 +36,8 @@ $payroll = [
 $admin = [
     ['label' => 'Users & Roles', 'icon' => 'bi-person-gear', 'path' => 'users', 'permission' => 'users.manage', 'phase' => 'Later'],
     ['label' => 'Tax Rules', 'icon' => 'bi-percent', 'path' => 'tax/rule-sets', 'permission' => 'tax.view', 'phase' => null],
-    ['label' => 'Company Settings', 'icon' => 'bi-building', 'path' => 'company-settings', 'permission' => 'settings.manage', 'phase' => 'Phase 8'],
-    ['label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'path' => 'audit-logs', 'permission' => 'audit.view', 'phase' => 'Phase 8'],
+    ['label' => 'Company Settings', 'icon' => 'bi-building', 'path' => 'company-settings', 'permission' => 'settings.manage', 'phase' => null],
+    ['label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'path' => 'audit-logs', 'permission' => 'audit.view', 'phase' => null],
 ];
 
 $renderItems = static function (array $items): string {
@@ -60,7 +60,8 @@ $renderItems = static function (array $items): string {
 
         $active = nav_active($item['path']);
 
-        $html .= '<a class="nav-link ' . $active . '" href="' . site_url($item['path']) . '">'
+        $html .= '<a class="nav-link ' . $active . '" href="' . site_url($item['path']) . '"'
+            . ($active !== '' ? ' aria-current="page"' : '') . '>'
             . '<i class="bi ' . esc($item['icon'], 'attr') . '"></i>'
             . '<span>' . esc($item['label']) . '</span>'
             . '</a>';
@@ -80,7 +81,7 @@ $renderItems = static function (array $items): string {
                 data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close"></button>
     </div>
 
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Primary">
         <div class="nav-section">Workspace</div>
         <?= $renderItems($workspace) ?>
 
@@ -106,7 +107,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 7</span>
-        <span>Payslips &amp; reports</span>
+        <span class="badge rounded-pill text-bg-light">Phase 8</span>
+        <span>Hardening &amp; release</span>
     </div>
 </aside>
