@@ -117,6 +117,9 @@ class PayrollRunController extends BaseController
                 && auth_can('payroll.reverse'),
             'canOverrideTax' => in_array($status, [PayrollRunModel::STATUS_CALCULATED, PayrollRunModel::STATUS_REVIEWED], true)
                 && auth_can('tax.override'),
+            'canManagePayments' => in_array($status, [PayrollRunModel::STATUS_FINALIZED, PayrollRunModel::STATUS_PUBLISHED], true)
+                && auth_can('payroll.finalize'),
+            'paymentStatuses' => PayrollItemModel::paymentOptions(),
             'isLocked'     => in_array($status, PayrollRunModel::LOCKED_STATUSES, true),
         ]);
     }
@@ -212,6 +215,25 @@ class PayrollRunController extends BaseController
         return redirect()
             ->to(site_url('payroll/runs/' . $runId))
             ->with('success', 'Income tax override saved and audited. Review the payroll again before finalizing.');
+    }
+
+    public function updatePaymentStatus(int $runId, int $itemId): RedirectResponse
+    {
+        $result = (new PayrollService())->updatePaymentStatus(
+            $runId,
+            $itemId,
+            (string) $this->request->getPost('payment_status'),
+            $this->request->getPost('payment_date') === null ? null : (string) $this->request->getPost('payment_date'),
+            (int) auth_id(),
+        );
+
+        if (! $result['ok']) {
+            return $this->backWithFailure($runId, $result['errors'], 'The payment status was not updated.');
+        }
+
+        return redirect()
+            ->to(site_url('payroll/runs/' . $runId))
+            ->with('success', 'Payment status updated and audited.');
     }
 
     /**

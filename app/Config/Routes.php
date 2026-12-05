@@ -83,6 +83,17 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->post('payroll/runs/(:num)/publish', 'Payroll\PayrollRunController::publish/$1', ['filter' => 'permission:payroll.publish']);
     $routes->post('payroll/runs/(:num)/reverse', 'Payroll\PayrollRunController::reverse/$1', ['filter' => 'permission:payroll.reverse']);
     $routes->post('payroll/runs/(:num)/items/(:num)/tax-override', 'Payroll\PayrollRunController::overrideTax/$1/$2', ['filter' => 'permission:tax.override']);
+    $routes->post('payroll/runs/(:num)/items/(:num)/payment-status', 'Payroll\PayrollRunController::updatePaymentStatus/$1/$2', ['filter' => 'permission:payroll.finalize']);
+
+    // Payslips generated from finalized payroll snapshots.
+    $routes->get('payslips', 'Payslip\PayslipController::index', ['filter' => 'permission:payslip.view']);
+    $routes->get('payroll/items/(:num)/payslip', 'Payslip\PayslipController::show/$1', ['filter' => 'permission:payslip.view']);
+    $routes->get('payroll/items/(:num)/payslip/download', 'Payslip\PayslipController::download/$1', ['filter' => 'permission:payslip.download']);
+
+    // Payroll and operational reports with audited CSV export.
+    $routes->get('reports', 'Reports\ReportController::index', ['filter' => 'permission:reports.view']);
+    $routes->get('reports/export/csv', 'Reports\ReportController::export', ['filter' => 'permission:reports.export']);
+    $routes->get('reports/(:segment)', 'Reports\ReportController::show/$1', ['filter' => 'permission:reports.view']);
 
     // Configurable, versioned tax rule sets.
     $routes->get('tax/rule-sets', 'Tax\TaxRuleSetController::index', ['filter' => 'permission:tax.view']);

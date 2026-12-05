@@ -382,11 +382,20 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
                             </td>
                             <td class="text-end fw-semibold"><?= esc(bdt($item['net_salary'])) ?></td>
                             <td class="text-end">
-                                <button class="btn btn-sm btn-outline-secondary" type="button"
-                                        data-bs-toggle="collapse" data-bs-target="#<?= esc($collapseId, 'attr') ?>"
-                                        aria-expanded="false" aria-controls="<?= esc($collapseId, 'attr') ?>">
-                                    <i class="bi bi-list-ul me-1"></i>Lines
-                                </button>
+                                <div class="d-flex justify-content-end gap-1">
+                                    <?php if (in_array((string) $run['status'], ['finalized', 'published'], true) && auth_can('payslip.view')): ?>
+                                        <a class="btn btn-sm btn-outline-primary"
+                                           href="<?= site_url('payroll/items/' . $item['id'] . '/payslip') ?>"
+                                           title="View payslip">
+                                            <i class="bi bi-file-earmark-text"></i>
+                                        </a>
+                                    <?php endif; ?>
+                                    <button class="btn btn-sm btn-outline-secondary" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#<?= esc($collapseId, 'attr') ?>"
+                                            aria-expanded="false" aria-controls="<?= esc($collapseId, 'attr') ?>">
+                                        <i class="bi bi-list-ul me-1"></i>Lines
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                         <tr class="border-0">
@@ -486,6 +495,45 @@ $detailLabel = static fn (string $key): string => ucwords(str_replace('_', ' ', 
                                                     </div>
                                                 <?php endif; ?>
                                             </div>
+                                        <?php endif; ?>
+
+                                        <?php if ($canManagePayments ?? false): ?>
+                                            <form class="border rounded bg-white p-2 mb-2"
+                                                  method="post"
+                                                  action="<?= site_url('payroll/runs/' . $run['id'] . '/items/' . $item['id'] . '/payment-status') ?>">
+                                                <?= csrf_field() ?>
+                                                <div class="row g-2 align-items-end">
+                                                    <div class="col-12 col-md-4">
+                                                        <div class="fw-semibold small">
+                                                            <i class="bi bi-credit-card me-1"></i>Payment status
+                                                        </div>
+                                                        <div class="text-muted small">Manual MVP tracking; salary snapshots are unchanged.</div>
+                                                    </div>
+                                                    <div class="col-6 col-md-3">
+                                                        <label class="form-label small mb-1" for="payment-status-<?= esc((string) $item['id'], 'attr') ?>">Status</label>
+                                                        <select class="form-select form-select-sm"
+                                                                id="payment-status-<?= esc((string) $item['id'], 'attr') ?>"
+                                                                name="payment_status">
+                                                            <?php foreach ($paymentStatuses as $value => $label): ?>
+                                                                <option value="<?= esc((string) $value, 'attr') ?>"
+                                                                    <?= (string) $item['payment_status'] === (string) $value ? 'selected' : '' ?>>
+                                                                    <?= esc((string) $label) ?>
+                                                                </option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-6 col-md-3">
+                                                        <label class="form-label small mb-1" for="payment-date-<?= esc((string) $item['id'], 'attr') ?>">Payment date</label>
+                                                        <input type="date" class="form-control form-control-sm"
+                                                               id="payment-date-<?= esc((string) $item['id'], 'attr') ?>"
+                                                               name="payment_date"
+                                                               value="<?= esc((string) ($item['payment_date'] ?? ''), 'attr') ?>">
+                                                    </div>
+                                                    <div class="col-12 col-md-2">
+                                                        <button class="btn btn-sm btn-outline-dark w-100" type="submit">Save</button>
+                                                    </div>
+                                                </div>
+                                            </form>
                                         <?php endif; ?>
 
                                         <div class="table-responsive">

@@ -69,7 +69,7 @@ class RbacSeeder extends Seeder
                 'attendance.view', 'attendance.update', 'attendance.import',
                 'leave.view', 'leave.create', 'leave.approve',
                 'payroll.view', 'payroll.create', 'payroll.calculate', 'payroll.review',
-                'payslip.view',
+                'payslip.view', 'payslip.download',
                 'reports.view', 'reports.export',
             ],
         ],
@@ -92,7 +92,7 @@ class RbacSeeder extends Seeder
             'permissions' => [
                 'dashboard.view',
                 'leave.view', 'leave.create',
-                'payslip.view',
+                'payslip.view', 'payslip.download',
             ],
         ],
     ];

@@ -839,6 +839,92 @@ final class PayrollService
     }
 
     /**
+     * Record manual payment status for a finalized/published payroll item.
+     *
+     * Payment status is operational metadata; salary snapshots are unchanged.
+     *
+     * @return array{ok: bool, errors: array<string, string>}
+     */
+    public function updatePaymentStatus(
+        int $runId,
+        int $itemId,
+        string $status,
+        ?string $paymentDate,
+        int $actorId,
+    ): array {
+        $run = $this->runs->find($runId);
+
+        if ($run === null) {
+            return $this->failure('Payroll run not found.');
+        }
+
+        if (! in_array((string) $run['status'], [PayrollRunModel::STATUS_FINALIZED, PayrollRunModel::STATUS_PUBLISHED], true)) {
+            return $this->failure('Payment status can only be updated after the payroll run is finalized.');
+        }
+
+        $item = $this->items->where('id', $itemId)
+            ->where('payroll_run_id', $runId)
+            ->first();
+
+        if ($item === null) {
+            return $this->failure('Payroll item not found for this run.');
+        }
+
+        $status      = strtolower(trim($status));
+        $paymentDate = $paymentDate === null ? null : trim($paymentDate);
+        $errors      = [];
+
+        if (! in_array($status, PayrollItemModel::PAYMENT_STATUSES, true)) {
+            $errors['payment_status'] = 'Choose a valid payment status.';
+        }
+
+        if ($status === PayrollItemModel::PAYMENT_PAID) {
+            if ($paymentDate === null || $paymentDate === '') {
+                $errors['payment_date'] = 'Enter the payment date when marking an item paid.';
+            } elseif (! LeaveService::isValidDate($paymentDate)) {
+                $errors['payment_date'] = 'Enter a valid payment date (YYYY-MM-DD).';
+            }
+        } else {
+            $paymentDate = null;
+        }
+
+        if ($errors !== []) {
+            return ['ok' => false, 'errors' => $errors];
+        }
+
+        $before = [
+            'payment_status' => (string) $item['payment_status'],
+            'payment_date'   => $item['payment_date'],
+        ];
+
+        $this->items->update($itemId, [
+            'payment_status' => $status,
+            'payment_date'   => $paymentDate,
+        ]);
+
+        $this->audit->log(
+            'payroll_item.payment_updated',
+            'payroll_item',
+            $itemId,
+            sprintf(
+                'Payment status for %s (%s) set to %s.',
+                (string) $item['employee_name_snapshot'],
+                (string) $item['employee_code_snapshot'],
+                PayrollItemModel::paymentLabel($status),
+            ),
+            $before,
+            [
+                'payment_status' => $status,
+                'payment_date'   => $paymentDate,
+            ],
+            null,
+            $actorId,
+        );
+
+        return ['ok' => true, 'errors' => []];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function findRun(int $runId): ?array

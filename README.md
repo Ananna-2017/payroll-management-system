@@ -5,22 +5,22 @@ A payroll management application for a single company, built with
 **jQuery**. Payroll is built vertically, one phase at a time, with
 server-side validation and authorization on every action.
 
-> **Current status: Phase 6 - Configurable Bangladesh tax rules complete.**
+> **Current status: Phase 7 - Payslips, PDF output and reports complete.**
 > Authentication, roles, audit logging, departments, designations, employee
 > management, salary components, effective-dated salary structures, daily and
 > monthly attendance, attendance CSV import/export, leave requests with an
 > approval workflow and derived balances, payroll periods/runs with
-> calculation, review, finalization, publish and reversal, and versioned,
-> reviewer-approved tax rule sets with snapshots and audited overrides are
-> implemented. Payslips, PDF output and reports are **not** implemented yet.
-> No legal Bangladesh tax values are shipped. See
-> [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+> calculation, review, finalization, publish and reversal, versioned,
+> reviewer-approved tax rule sets with snapshots and audited overrides, PDF
+> payslips from finalized snapshots, and payroll/operational reports with
+> audited CSV export are implemented. No legal Bangladesh tax values are
+> shipped. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Requirements
 
 | Component | Version |
 | --- | --- |
-| PHP | 8.3 or newer (`intl`, `mbstring`, `mysqli` extensions) |
+| PHP | 8.3 or newer (`intl`, `mbstring`, `mysqli`, `dom`, `gd`, `zlib` extensions for PDF output) |
 | Database | MySQL 8+ (tested on MariaDB 10.11 via XAMPP) |
 | Composer | 2.x |
 | Web server | `php spark serve` or Apache/Nginx pointing at `public/` |
@@ -205,6 +205,28 @@ Covered in Phase 6:
 - tax view/configure/override permission checks for limited roles
 - unit boundary tests and feature workflow tests for the full lifecycle
 
+Covered in Phase 7:
+
+- payslips rendered only from finalized or published payroll snapshots, with
+  draft, calculated and reversed runs returning 404
+- print-friendly payslip details: company header, employee identity snapshots,
+  paid/unpaid days, earnings, deductions, separate income tax, net pay,
+  payment status/date and the tax-rule snapshot
+- PDF download through Dompdf with a sanitised filename, `application/pdf`
+  response and a `payslip.downloaded` audit row
+- employee self-service scoping through `users.employee_id`, including 404s for
+  another employee's item or an unlinked account
+- salary register, payroll summary, department cost, earnings & deductions,
+  tax summary, payment status, attendance summary and leave summary reports
+- run/employee/department/payment filters, summary cards and an explicit
+  snapshot-vs-report reconciliation table
+- CSV export with UTF-8 BOM and spreadsheet-formula neutralisation, plus a
+  `report.exported` audit row
+- manual payment-status recording on finalized payroll, audited as
+  `payroll_item.payment_updated`
+- payslip view/download and report view/export permission checks for limited
+  roles
+
 ## Security baseline
 
 - Session authentication with `regenerate(true)` on login.
@@ -224,7 +246,8 @@ Covered in Phase 6:
 app/
   Config/          Routes, filters, services, security, app settings, pager
   Controllers/     Thin controllers (Auth, Dashboard, Profile, Employees,
-                   Reference, Salary, Attendance, Leave, Payroll, Tax)
+                   Reference, Salary, Attendance, Leave, Payroll, Tax,
+                   Payslip, Reports)
   Database/
     Migrations/    Schema (RBAC, employees, salary, attendance, leave,
                    payroll, tax rules, tax snapshots)
@@ -244,10 +267,11 @@ app/
                    Salary\SalaryStructureService,
                    Attendance\AttendanceService, Attendance\AttendanceCsvService,
                    Leave\LeaveService, Payroll\PayrollCalculator,
-                   Payroll\PayrollService, Tax\TaxCalculator, Tax\TaxService
+                   Payroll\PayrollService, Tax\TaxCalculator, Tax\TaxService,
+                   Payslip\PayslipService, Reports\ReportService
   Views/           Layouts, components, auth, dashboard, profile, employees,
-                   reference, salary, attendance, leave, payroll, tax, pager,
-                   errors
+                   reference, salary, attendance, leave, payroll, tax,
+                   payslips, reports, pager, errors
 public/assets/     Bootstrap, Bootstrap Icons, jQuery, app CSS/JS
 tests/             Unit and feature tests
 ```
@@ -266,8 +290,8 @@ Prefer new migrations over editing applied ones.
 | 4 | Leave workflow | Complete |
 | 5 | Payroll engine | Complete |
 | 6 | Configurable Bangladesh tax rules | Complete |
-| 7 | Payslips, PDF and reports | Next |
-| 8 | Hardening and release | Not started |
+| 7 | Payslips, PDF and reports | Complete |
+| 8 | Hardening and release | Next |
 
 Navigation entries for unbuilt modules are shown as disabled
 `Soon` items, never as working links.

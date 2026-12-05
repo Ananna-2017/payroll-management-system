@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-12-04
-**Current phase:** Phase 6 — Configurable Bangladesh tax rules
-**Phase state:** Complete, awaiting review gate for Phase 7
+**Last updated:** 2026-12-05
+**Current phase:** Phase 7 — Payslips, PDF output and reports
+**Phase state:** Complete, awaiting review gate for Phase 8
 
 ---
 
@@ -175,8 +175,41 @@ From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
 | Test suite | Met | `php vendor/bin/phpunit --no-coverage` — **130 tests, 856 assertions, OK** |
 | HTTP smoke test | Met | Authenticated login, tax list, tax detail, create form and payroll runs returned 200 with the expected placeholder warning and headings |
 
-Phase gate reached. Payslips, PDF output and reports remain untouched for
-Phase 7.
+Phase gate reached. Payslips, PDF output and reports remained untouched at this
+gate.
+
+---
+
+## Phase 7 definition of done
+
+From `payroll_mvp_docs/07_IMPLEMENTATION_ROADMAP.md`:
+
+> **DoD:** PDF and exports reconcile to payroll totals; permission and CSV
+> formula-injection tests pass.
+
+| DoD item | Status | Evidence |
+| --- | --- | --- |
+| Payslips from snapshots | Met | Payslips are rendered only from stored `payroll_items`/`payroll_item_lines` for runs in `finalized` or `published` status; draft, calculated, reviewed and reversed runs are rejected with a 404 |
+| Print-friendly payslip | Met | `payroll/items/{id}/payslip` shows company header, employee identity/department/designation snapshots, paid/unpaid days, earnings, deductions, separate income tax, net pay, payment status/date, optional tax snapshot and an explicit reconciliation warning |
+| PDF payslips | Met | `payroll/items/{id}/payslip/download` renders a standalone HTML document to PDF with Dompdf 3.1.6 (`isRemoteEnabled=false`, DejaVu Sans), sanitises the download filename and returns `application/pdf` |
+| Employee self-service | Met | Users without `payroll.view` are scoped through `users.employee_id`; an employee can read/download only their own payslip, and another item id or an unlinked account returns 404 |
+| Salary register | Met | Employee-level gross, deductions, tax, net and payment status for a finalized/published run, with optional department/employee/payment-status filters |
+| Payroll summary | Met | Run totals plus per-department employee counts and cost; summary cards show employees, gross, deductions, tax and net |
+| Department costs | Met | Department-level gross, deductions, tax and net totals with each department's share of net payable |
+| Earnings & deductions report | Met | Component-level earning/deduction/tax totals and employee counts across the selected run |
+| Tax report | Met | Per-employee taxable income, income tax, overrides and the tax rule version snapshot used for the run |
+| Payment-status report | Met | Paid/unpaid counts and net amounts from `payroll_items.payment_status`/`payment_date`, filterable by payment status |
+| Operational reports | Met | Attendance summary and leave summary report the selected month independently of payroll snapshots |
+| Reconciliation | Met | Every unfiltered payroll report compares its totals with `PayrollRunModel::totals()` and flags any difference; filtered reports explicitly do not claim whole-run reconciliation |
+| CSV export security | Met | CSV exports reuse the attendance export hardening: UTF-8 BOM, formula-injection neutralisation (leading `=`, `+`, `-`, `@`, tab/CR) and numeric formatting that bypasses text sanitisation |
+| Export audit | Met | `report.exported` audit rows record the report key, filters, row count and actor; `payslip.downloaded` rows record each PDF download |
+| Payment status recording | Met | `payroll.finalize` holders can set paid/unpaid and a payment date on a finalized/published item; the change is audited as `payroll_item.payment_updated` |
+| Permissions on every action | Met | `payslip.view`/`payslip.download` and `reports.view`/`reports.export` route filters; employee-role tests assert own-record access and 403 on reports |
+| PDF and export reconciliation tests | Met | `tests/feature/PayslipReportTest.php` asserts payslip amounts, PDF `%PDF` output, every payroll report reconciles to snapshot totals, filtered reports do not, CSV output contains the neutralised formula and export/download audit rows exist |
+| Test suite | Met | `php vendor/bin/phpunit --no-coverage` — **139 tests, 983 assertions, OK** |
+| HTTP smoke test | Met | Authenticated payslip, report overview, each report page and a CSV export return 200 (PDF returns `application/pdf`); guest routes redirect and employee-role report access returns 403 |
+
+Phase gate reached. Phase 8 (hardening and release) has not started.
 
 ---
 
@@ -745,6 +778,85 @@ Result: **130 tests, 856 assertions — OK** (`php vendor/bin/phpunit
 
 ---
 
+## Delivered in Phase 7
+
+### Models
+
+- `PayrollItemModel` — payment-status constants (`unpaid`, `paid`), labels,
+  badge classes and an options helper used by the payslip, run detail and
+  payment report.
+
+### Services
+
+- `App\Services\Payslip\PayslipService`
+  - loads a payslip only when the parent run is `finalized` or `published`
+  - joins employee/department/designation/run/period snapshots and all stored
+    item lines, and computes a gross − deductions − tax = net reconciliation
+  - scopes non-payroll users to `users.employee_id`; a missing link, another
+    employee's item or a non-finalized run is reported as not found
+  - lists payslips with run/period, employee, department and search filters
+  - renders the standalone PDF view through Dompdf, sanitises the download
+    filename and writes `payslip.downloaded` with actor and item context
+- `App\Services\Reports\ReportService`
+  - eight report definitions: payroll summary, salary register, department
+    cost, earnings & deductions, tax summary, payment status, attendance
+    summary and leave summary
+  - run-scoped reports read only finalized/published snapshots; month-scoped
+    operational reports read attendance/leave records
+  - department, employee and payment-status filters; summary cards
+  - reconciles unfiltered payroll reports against `PayrollRunModel::totals()`
+    and returns explicit differences when they do not match
+  - exports the current report/filters as CSV with a UTF-8 BOM and
+    formula-injection neutralisation, then writes `report.exported`
+
+### Controllers and routes
+
+- `Payslip\PayslipController` — scoped list, print-friendly show and PDF
+  download.
+- `Reports\ReportController` — overview, per-report page and audited CSV
+  export.
+- `Payroll\PayrollRunController::updatePaymentStatus` — validates the status
+  and date, delegates to `PayrollService::updatePaymentStatus`, and refreshes
+  the run view flags.
+- `Payroll\PayrollService::updatePaymentStatus` — permits payment updates only
+  on finalized/published items, validates dates, and audits the before/after
+  status.
+- Routes use `permission:payslip.view`/`payslip.download` and
+  `permission:reports.view`/`reports.export`; payment updates reuse
+  `permission:payroll.finalize`. No auto-routing dependency.
+
+### UI
+
+- Payslip list with run/period, employee and department filters, pagination and
+  view/PDF actions; self-service users see only their own records.
+- Print-friendly payslip with a print stylesheet, company header, earnings and
+  deductions columns, separate income tax, net-pay panel, payment status and a
+  visible warning if the snapshot does not reconcile.
+- Report overview with the latest finalized payroll summary and cards for all
+  eight reports.
+- Report page with scope-appropriate filters, summary cards, a reconciliation
+  table (snapshot vs report vs difference), a generic data table, CSV export
+  and honest empty/error states.
+- Payroll run detail now links each item to its payslip and exposes a
+  payment-status form for permitted users.
+- Sidebar links for Payslips and Reports are live; the dashboard roadmap marks
+  Phase 6 complete and Phase 7 current.
+
+### Tests
+
+`tests/feature/PayslipReportTest.php` covers guest redirects, employee-role
+payslip access and report denial, finalized-only payslip access, own-vs-other
+employee scoping (including downloads), unlinked accounts, PDF content type and
+signature, payslip snapshot reconciliation, every payroll report reconciling to
+run totals, filtered reports not claiming reconciliation, CSV BOM and formula
+neutralisation, `report.exported`/`payslip.downloaded` audit rows, invalid
+report 404s, and the audited payment-status update.
+
+Result: **139 tests, 983 assertions — OK** (`php vendor/bin/phpunit
+--no-coverage`).
+
+---
+
 ## Known limitations and risks
 
 1. **MariaDB, not MySQL 8.** Development uses MariaDB 10.11.19. The schema
@@ -769,7 +881,9 @@ Result: **130 tests, 856 assertions — OK** (`php vendor/bin/phpunit
 7. **Salary calculations now feed payroll and tax.** The `SalaryCalculator`
    remains the single source of truth for component totals; `PayrollCalculator`
    adds proration, attendance deductions and configured income tax.
-8. **No PDF/export library yet** — intentionally deferred to Phase 7.
+8. **PDF payslips depend on Dompdf.** Phase 7 adds `dompdf/dompdf` 3.1.6
+   (`isRemoteEnabled=false`, DejaVu Sans, `chroot=ROOTPATH`). Report exports
+   are CSV only; Excel/XLSX and bulk payslip ZIP downloads are not implemented.
 9. **Payroll consumes attendance and approved leave.** Absent, half-day and
    unpaid-leave days are deducted once; holiday and weekly-off attendance take
    precedence. Days with no attendance record are treated as paid and surfaced
@@ -816,6 +930,15 @@ Result: **130 tests, 856 assertions — OK** (`php vendor/bin/phpunit
     `tax.override` can change an item's income tax with a mandatory reason; the
     change is audited and a reviewed run returns to calculated status so it must
     be reviewed again before finalization.
+22. **Payslips exist only for locked payroll.** Draft, calculated and reviewed
+    runs do not expose payslips, and there is no downloadable payslip pack or
+    email delivery. PDFs are generated synchronously on request.
+23. **Reports read the selected run only.** Run-scoped reports do not combine
+    multiple runs or perform year-to-date aggregation; filtered reports are not
+    reconciled against whole-run totals by design.
+24. **Payment status is manual.** The application records paid/unpaid and the
+    payment date; it does not initiate bank transfers or integrate with a
+    payment gateway.
 
 ---
 
@@ -989,15 +1112,47 @@ Then confirm the Phase 6 screens:
   get 403 on tax configuration and override routes because only
   `super_admin` has `tax.view`, `tax.configure` and `tax.override` by default.
 
+Then confirm the Phase 7 screens:
+
+- `/payslips` lists payslips from finalized/published runs only; a draft or
+  calculated run item returns 404 even when the URL is entered directly;
+- `/payslips` filters by run, employee and department and paginates; opening a
+  payslip shows the snapshot earnings, deductions, separate income tax, net pay,
+  payment status and, when present, the tax snapshot;
+- the payslip print button hides navigation and the PDF button downloads a
+  valid `application/pdf` file whose filename is derived from safe values;
+- an employee-role account linked through `users.employee_id` sees only its own
+  payslip in `/payslips` and gets 404 for another employee's item or download;
+  an unlinked employee-role account gets 404;
+- `/reports` shows the latest finalized payroll summary and cards for payroll
+  summary, salary register, department cost, earnings & deductions, tax summary,
+  payment status, attendance summary and leave summary;
+- each run-scoped report shows summary cards and a reconciliation table with
+  snapshot total, report total, difference and OK/Check status; a filtered
+  report does not display a whole-run reconciliation claim;
+- attendance and leave reports change with the month filter and never include
+  draft payroll data;
+- the Export CSV button (only for `reports.export` holders) downloads a
+  `text/csv` file with a UTF-8 BOM; employee text beginning with `=`, `+`, `-`
+  or `@` is prefixed with an apostrophe;
+- a `report.exported` audit row is written for each export, including the report
+  key and filters; a `payslip.downloaded` row is written for each PDF download;
+- on a finalized/published run, a `payroll.finalize` holder can set an item to
+  paid/partially paid/unpaid with a payment date; the change appears in the
+  payment-status report and writes `payroll_item.payment_updated`;
+- `hr` and `payroll` can view/export reports per their permissions; an
+  employee-role account gets 403 on `/reports`, `/reports/export/csv` and every
+  report page.
+
 ---
 
 ## Next phase
 
-**Phase 7 — Payslips, PDF output and reports.** Entry criteria:
+**Phase 8 — Hardening and release.** Entry criteria:
 
-- Phase 6 reviewed and accepted, including reviewer approval of any configured
-  tax rule values.
-- Immutable payroll tax snapshots and override audit trails confirmed.
-- Payslip generation, PDF output, registers, summaries and exports.
+- Phase 7 reviewed and accepted, including payslip/PDF and report
+  reconciliation against finalized payroll totals.
+- CSV formula-injection and report permission tests confirmed.
+- Production hardening, deployment checks, backups and release documentation.
 
-No Phase 7 work starts until this gate is approved.
+No Phase 8 work starts until this gate is approved.

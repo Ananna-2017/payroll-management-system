@@ -15,6 +15,25 @@ use CodeIgniter\Pager\Pager;
  */
 class PayrollItemModel extends Model
 {
+    public const PAYMENT_UNPAID = 'unpaid';
+    public const PAYMENT_PAID   = 'paid';
+
+    /**
+     * @var list<string>
+     */
+    public const PAYMENT_STATUSES = [
+        self::PAYMENT_UNPAID,
+        self::PAYMENT_PAID,
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    public const PAYMENT_LABELS = [
+        self::PAYMENT_UNPAID => 'Unpaid',
+        self::PAYMENT_PAID   => 'Paid',
+    ];
+
     protected $table            = 'payroll_items';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
@@ -51,6 +70,28 @@ class PayrollItemModel extends Model
     protected $dateFormat    = 'datetime';
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
+
+    public static function paymentLabel(string $status): string
+    {
+        return self::PAYMENT_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    public static function paymentBadgeClass(string $status): string
+    {
+        return match ($status) {
+            self::PAYMENT_PAID   => 'text-bg-success',
+            self::PAYMENT_UNPAID => 'text-bg-secondary',
+            default              => 'text-bg-light',
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function paymentOptions(): array
+    {
+        return self::PAYMENT_LABELS;
+    }
 
     /**
      * @param array{q: string, department: string|null} $filters

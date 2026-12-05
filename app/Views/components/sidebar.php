@@ -29,8 +29,8 @@ $payroll = [
     ['label' => 'Salary components', 'icon' => 'bi-cash-stack', 'path' => 'salary-components', 'permission' => 'salary.view', 'phase' => null],
     ['label' => 'Payroll periods', 'icon' => 'bi-calendar3', 'path' => 'payroll/periods', 'permission' => 'payroll.view', 'phase' => null],
     ['label' => 'Payroll runs', 'icon' => 'bi-calculator', 'path' => 'payroll/runs', 'permission' => 'payroll.view', 'phase' => null],
-    ['label' => 'Payslips', 'icon' => 'bi-file-earmark-text', 'path' => 'payslips', 'permission' => 'payslip.view', 'phase' => 'Phase 7'],
-    ['label' => 'Reports', 'icon' => 'bi-bar-chart', 'path' => 'reports', 'permission' => 'reports.view', 'phase' => 'Phase 7'],
+    ['label' => 'Payslips', 'icon' => 'bi-file-earmark-text', 'path' => 'payslips', 'permission' => 'payslip.view', 'phase' => null],
+    ['label' => 'Reports', 'icon' => 'bi-bar-chart', 'path' => 'reports', 'permission' => 'reports.view', 'phase' => null],
 ];
 
 $admin = [
@@ -106,7 +106,7 @@ $renderItems = static function (array $items): string {
     </nav>
 
     <div class="sidebar-foot">
-        <span class="badge rounded-pill text-bg-light">Phase 6</span>
-        <span>Configurable tax</span>
+        <span class="badge rounded-pill text-bg-light">Phase 7</span>
+        <span>Payslips &amp; reports</span>
     </div>
 </aside>

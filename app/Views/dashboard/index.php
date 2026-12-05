@@ -25,7 +25,7 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             </a>
         <?php endif; ?>
         <span class="badge text-bg-success-subtle text-success-emphasis phase-badge">
-            <i class="bi bi-check2-circle me-1"></i>Phase 5 payroll engine live
+            <i class="bi bi-check2-circle me-1"></i>Phase 7 payslips &amp; reports live
         </span>
     </div>
 </div>
@@ -168,14 +168,15 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
                         <div><strong>Phase 5</strong><span>Payroll calculation &amp; finalization</span></div>
                         <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li class="current">
+                    <li class="done">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 6</strong><span>Configurable Bangladesh tax rules</span></div>
-                        <span class="badge text-bg-primary">Current</span>
+                        <span class="badge text-bg-success">Complete</span>
                     </li>
-                    <li>
+                    <li class="current">
                         <span class="roadmap-dot"></span>
                         <div><strong>Phase 7</strong><span>Payslips &amp; reports</span></div>
+                        <span class="badge text-bg-primary">Current</span>
                     </li>
                     <li>
                         <span class="roadmap-dot"></span>
@@ -200,10 +201,12 @@ $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good
             <div class="col-md-4">
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Review warnings and finalization gate</div>
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Immutable payroll item snapshots</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Reviewed, effective-dated tax rule sets</div>
             </div>
             <div class="col-md-4">
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Finalized runs locked and audited</div>
-                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Reviewed, effective-dated tax rule sets</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> PDF payslips from finalized snapshots</div>
+                <div class="feature-line"><i class="bi bi-check2 text-success"></i> Payroll, tax and payment reports with safe CSV export</div>
                 <div class="feature-line"><i class="bi bi-check2 text-success"></i> Audited, reasoned tax overrides</div>
             </div>
         </div>
